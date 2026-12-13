@@ -51,7 +51,7 @@
       speed: 44, gravity: 14, count: 1, spread: 0.004, life: 3, head: 1.5, color: 0x7cd65a },
     hammer: { name: 'War Hammer', kind: 'melee', parts: ['Head', 'Haft', 'Binding'], dmg: 65, range: 3.5, cooldown: 0.9,
       smash: 1.7, color: 0xffd9a0 },
-    drill: { name: 'Power Drill', kind: 'melee', parts: ['Motor', 'Bit', 'Battery'], dmg: 24, range: 3.2, cooldown: 0.14,
+    drill: { name: 'Power Drill', kind: 'melee', parts: ['Motor', 'Bit', 'Battery', 'Housing'], dmg: 24, range: 3.2, cooldown: 0.14,
       digRate: 6, color: 0xffe84a }, // digs one block at a time, just very fast
     rifle: { name: 'Rifle', kind: 'ranged', parts: ['Stock', 'Barrel', 'Bolt'], dmg: 55, cooldown: 1.1, ammo: 18,
       speed: 120, gravity: 2, count: 1, spread: 0.0015, life: 2, head: 1.6, color: 0x35c9c0 },
@@ -59,7 +59,7 @@
       speed: 55, gravity: 4, count: 10, spread: 0.07, life: 0.4, head: 1.2, color: 0xff9b3d },
     rocket: { name: 'Rocket Launcher', kind: 'ranged', parts: ['Tube', 'Grip', 'Sight', 'Warhead'], dmg: 110, cooldown: 1.7, ammo: 8,
       speed: 30, gravity: 0, count: 1, spread: 0.003, life: 4, head: 1, splash: 4.2, blast: 2.4, color: 0xff4d4d },
-    rail: { name: 'Thunder Rail', kind: 'ranged', parts: ['Coil', 'Capacitor', 'Rails', 'Core'], dmg: 90, cooldown: 1.4, ammo: 12,
+    rail: { name: 'Thunder Rail', kind: 'ranged', parts: ['Coil', 'Capacitor', 'Rails', 'Core', 'Emitter'], dmg: 90, cooldown: 1.4, ammo: 12,
       speed: 170, gravity: 0, count: 1, spread: 0.0008, life: 1, head: 1.7, pierce: 3, color: 0xc77dff },
   };
   // A light breeze that carries gun smoke off across the field (blocks per second).

@@ -5,9 +5,9 @@
 
   // Part spawners, listed for the blue half and mirrored. Each one only ever offers parts of its
   // own weapon. For 2- and 3-part weapons a mirrored pair shares a unit, so both teams see the same
-  // part there. A 4-part weapon has only four spawners, so each is its own unit and all four parts
-  // are always out: two on each half, swapping as parts rotate. Per weapon: 2-part 8, 3-part 6,
-  // 4-part 4. Every spot is open ground or the watchtower top (stairs); trees and ruined walls
+  // part there. A weapon of 4 or more parts gives every spawner its own unit, so all its parts are
+  // always out. Per weapon: sword and bow 8, hammer and rifle 6, drill 6, blunderbuss and rocket 4,
+  // Thunder Rail (5 parts) 6. Every spot is open ground or the watchtower top (stairs); trees and ruined walls
   // are kept off them. Nothing is underground.
   const SPOTS = [
     ['sword', 23, 4], ['bow', 41, 4], ['bow', 14, 9], ['sword', 50, 9],
@@ -16,6 +16,7 @@
     ['rifle', 50, 26, G + 6], ['drill', 32, 28],
     ['drill', 8, 16], ['hammer', 56, 15], ['rifle', 32, 21],
     ['blunderbuss', 13, 47], ['rocket', 56, 51], ['rail', 32, 45], ['rocket', 5, 51], ['blunderbuss', 59, 52],
+    ['rail', 10, 40],
   ];
   const nearSpot = (x, z, r) => SPOTS.some(([, sx, sz, fy]) => fy === undefined && Math.abs(sx - x) <= r && Math.abs(sz - z) <= r);
 
@@ -221,7 +222,7 @@
           const sz = mirrored ? L - 1 - z : z;
           const y = fixedY !== undefined ? fixedY : this.surface(x, z) + 1;
           if (fixedY === undefined) fill(x, y, sz, x, y + 2, sz, B.AIR);
-          spot(weapon, x, y, sz, GC.WEAPONS[weapon].parts.length === 4 ? `${unit}${mirrored ? 'r' : 'b'}` : unit);
+          spot(weapon, x, y, sz, GC.WEAPONS[weapon].parts.length >= 4 ? `${unit}${mirrored ? 'r' : 'b'}` : unit);
         }
       });
       for (const x of [23, 41]) spot('rail', x, G + 1, half - 0.5, SPOTS.length + (x > 32 ? 1 : 0));

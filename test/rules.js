@@ -37,13 +37,13 @@ const tests = {
     assert.deepStrictEqual([0, 1].map((t) => g.actors.filter((a) => a.team === t).length), [5, 5]);
     for (const a of g.actors) assert.deepStrictEqual(a.weapons(), ['pickaxe']);
   },
-  'every weapon past the pickaxe needs 2-4 parts; tiers 2 and 3 have melee and projectile options'() {
+  'every weapon past the pickaxe needs 2-5 parts; tiers 2-4 have melee and projectile options'() {
     const rest = GC.WEAPON_ORDER.slice(1).map((id) => WEAPONS[id]);
-    assert(rest.every((w) => w.parts.length >= 2 && w.parts.length <= 4));
-    for (const n of [2, 3, 4]) {
+    assert(rest.every((w) => w.parts.length >= 2 && w.parts.length <= 5));
+    for (const n of [2, 3, 4, 5]) {
       const tier = rest.filter((w) => w.parts.length === n);
       assert(tier.some((w) => w.kind === 'ranged'), 'tier ' + n);
-      if (n < 4) assert(tier.some((w) => w.kind === 'melee'), 'tier ' + n); // the top tier is all guns
+      if (n < 5) assert(tier.some((w) => w.kind === 'melee'), 'tier ' + n); // the top tier is the rail alone
     }
   },
   'death drops a pair from each of the top two tiers and respawns with a pickaxe'() {
@@ -60,7 +60,7 @@ const tests = {
   },
   'drops: one 2-, one 3- and two 4-part weapons give two of a random 4-part weapon and two of the 3-part'() {
     const g = fresh(), p = g.player, seen = new Set();
-    give(p, 'sword'); give(p, 'rifle'); give(p, 'rocket'); give(p, 'rail');
+    give(p, 'sword'); give(p, 'rifle'); give(p, 'rocket'); give(p, 'blunderbuss');
     for (let i = 0; i < 20; i++) {
       g.pickups.length = 0;
       g.dropInventory(p);
@@ -69,11 +69,18 @@ const tests = {
       assert.strictEqual(all.filter((x) => x === 'rifle').length, 2);
       const w = all.filter((x) => x !== 'rifle');
       w.unshift('rifle', 'rifle');
-      assert(w[2] === w[3] && ['rocket', 'rail'].includes(w[2]), all.join());
+      assert(w[2] === w[3] && ['rocket', 'blunderbuss'].includes(w[2]), all.join());
       assert.strictEqual(new Set(g.pickups.map((it) => it.weapon + it.index)).size, 4);
       seen.add(w[2]);
     }
     assert.strictEqual(seen.size, 2, 'the 4-part weapon is picked at random');
+  },
+  'drops: the 5-part rail gives two parts before a 4-part weapon gives two'() {
+    const g = fresh(), p = g.player;
+    give(p, 'rail'); give(p, 'drill'); give(p, 'sword');
+    g.dropInventory(p);
+    const w = g.pickups.map((it) => it.weapon).sort();
+    assert.deepStrictEqual(w, ['drill', 'drill', 'rail', 'rail']);
   },
   'drops: one 2- and one 3-part weapon give two of the 3-part and all of the 2-part'() {
     const g = fresh(), p = g.player;
@@ -103,7 +110,7 @@ const tests = {
     g.brains.length = 0;
     const per = {};
     for (const s of g.spawners) per[s.weapon] = (per[s.weapon] || 0) + 1;
-    assert.deepStrictEqual(per, { sword: 8, bow: 8, hammer: 6, rifle: 6, drill: 6, blunderbuss: 4, rocket: 4, rail: 4 });
+    assert.deepStrictEqual(per, { sword: 8, bow: 8, hammer: 6, rifle: 6, drill: 6, blunderbuss: 4, rocket: 4, rail: 6 });
     const shown = () => g.spawners.map((s) => s.pickup && s.pickup.weapon + ':' + s.pickup.index);
     assert(g.spawners.every((s) => s.pickup && s.pickup.weapon === s.weapon));
     // Mirrored spawners show both teams the same part; a weapon's spawners show different parts.
@@ -113,7 +120,7 @@ const tests = {
         if (units.has(s.unit)) assert.strictEqual(units.get(s.unit), s.index);
         units.set(s.unit, s.index);
       }
-      assert.strictEqual(new Set(units.values()).size, units.size, w);
+      assert.strictEqual(new Set(units.values()).size, Math.min(units.size, WEAPONS[w].parts.length), w);
     }
     // Every part of every weapon is out somewhere, so any weapon can be completed.
     for (const w of GC.WEAPON_ORDER.slice(1)) {

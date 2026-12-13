@@ -291,8 +291,8 @@
 
     /**
      * Up to RULES.deathDrops parts hit the ground and the rest is destroyed. Drops come in pairs
-     * from one weapon, highest tier first, at most two parts per tier: a random 4-part weapon
-     * gives two parts, then a 3-part weapon two, then a 2-part weapon. Only when the lower tiers
+     * from one weapon, highest tier first, at most two parts per tier: the 5-part rail gives two parts,
+     * then a random 4-part weapon two, then a 3-part weapon, then a 2-part weapon. Only when the lower tiers
      * run out does a tier give more than two. Block stacks, biggest first, fill any slots left.
      */
     dropInventory(a) {
@@ -303,7 +303,7 @@
         }
         return list;
       };
-      const tiers = { 2: [], 3: [], 4: [] }; // per tier: { weapon, left: [part indices, shuffled] }
+      const tiers = { 2: [], 3: [], 4: [], 5: [] }; // per tier: { weapon, left: [part indices, shuffled] }
       for (const key of a.parts) {
         const [weapon, index] = key.split(':');
         const list = tiers[WEAPONS[weapon].parts.length];
@@ -325,8 +325,8 @@
           for (let k = Math.min(want, g.left.length); k > 0; k--, n++) items.push({ weapon: g.weapon, index: g.left.pop() });
         }
       };
-      for (const tier of [4, 3, 2]) take(tier, 2);
-      for (const tier of [4, 3, 2]) take(tier, Infinity); // too few parts elsewhere: more of one tier
+      for (const tier of [5, 4, 3, 2]) take(tier, 2);
+      for (const tier of [5, 4, 3, 2]) take(tier, Infinity); // too few parts elsewhere: more of one tier
       const stacks = GC.MATERIALS.filter((m) => a.blocks[m]).map((m) => ({ material: m, count: a.blocks[m] }))
         .sort((p, q) => q.count - p.count);
       const total = a.parts.size + stacks.length;

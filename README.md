@@ -34,7 +34,7 @@ Press **~** during a match. It pauses the match while open. Type `help` for the 
 ## Rules
 
 - You always spawn with just a pickaxe.
-- Weapons are assembled from 2, 3 or 4 parts. More parts means more power.
+- Weapons are assembled from 2 to 5 parts. More parts means more power.
 - Every arrow, bullet and pellet knocks out the block it hits (base walls in Castle siege excepted).
 - The Thunder Rail's bolt passes through every player in its path and bores through up to 3 blocks, losing a third of its power with each; a headshot always kills.
 - The blunderbuss, rifle and rocket launcher (and rocket blasts) throw out thick black-powder smoke that drifts on the breeze and lingers for several seconds. It obscures the view for everyone, the shooter included, and bots can't make out anyone through it. The Thunder Rail's trail hangs in the air for 5 seconds.
@@ -48,8 +48,9 @@ Press **~** during a match. It pauses the match while open. Type `help` for the 
 | --- | --- | --- |
 | 0 | Pickaxe | |
 | 2 | Sword | Bow |
-| 3 | War Hammer (smashes blocks), Power Drill (digs one block at a time, very fast) | Rifle |
-| 4 | | Blunderbuss, Rocket Launcher (blows up blocks), Thunder Rail (pierces every player and up to 3 blocks) |
+| 3 | War Hammer (smashes blocks) | Rifle |
+| 4 | Power Drill (digs one block at a time, very fast) | Blunderbuss, Rocket Launcher (blows up blocks) |
+| 5 | | Thunder Rail (pierces every player and up to 3 blocks) |
 
 Ammo refills slowly at your base, or by picking up a part of a weapon you already have.
 

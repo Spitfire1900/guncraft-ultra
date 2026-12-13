@@ -803,7 +803,7 @@
             label.position.y = 1.15;
             group.add(label);
             // Every part has a beacon; the more parts its weapon needs, the bigger and taller it is.
-            beam = this.beam(w.color, { 2: 0.03, 3: 0.035, 4: 0.06 }[n], { 2: 6, 3: 8, 4: 70 }[n], 0.42);
+            beam = this.beam(w.color, { 2: 0.03, 3: 0.035, 4: 0.06, 5: 0.075 }[n], { 2: 6, 3: 8, 4: 70, 5: 90 }[n], 0.42);
             for (const c of beam.children) c.material.userData.base = c.material.opacity;
             group.add(beam);
           } else {
