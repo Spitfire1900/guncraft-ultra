@@ -151,20 +151,12 @@ const tests = {
     run(g, 1.5);
     assert(p.pos.y < top, 'walks off once standing');
   },
-  'vault staircases never need more than a one-block step'() {
+  'no trenches or underground spaces: the ground is solid everywhere below the surface'() {
     for (const seed of [5, 11, 3]) {
       const w = new GC.World(seed, {});
-      for (const [vx, vz] of [[10, 38], [53, 42]]) for (const mirrored of [false, true]) {
-        let prev = null;
-        for (let k = 0; k < 22; k++) {
-          const z = mirrored ? GC.L - 1 - (vz + 2 + k) : vz + 2 + k;
-          let y = 3; // lowest standable spot in this column of the stairway
-          while (y < GC.H - 2 && !(w.solid(vx, y - 1, z) && !w.solid(vx, y, z) && !w.solid(vx, y + 1, z))) y++;
-          if (prev !== null) assert(y - prev <= 1, `seed ${seed} vault ${vx} step of ${y - prev}`);
-          prev = y;
-          if (k > 8 && y >= w.surface(vx, z) + 1) break;
-        }
-      }
+      for (let x = 0; x < GC.W; x++)
+        for (let z = 0; z < GC.L; z++)
+          for (let y = 1; y < GC.GROUND; y++) assert(w.solid(x, y, z), `seed ${seed}: hollow at ${x},${y},${z}`);
     }
   },
   'pickaxe digs a block over time and collects it'() {
@@ -347,17 +339,6 @@ const tests = {
     assert.strictEqual(g.world.get(10, y + 1, 32), B.AIR);
     assert.strictEqual(p.ammo.bow, WEAPONS.bow.ammo);
     assert(p.blocks.stone > 0);
-  },
-  'the mid-field trench is one step deep'() {
-    const g = fresh(), G = GC.GROUND;
-    let cols = 0;
-    for (const z of [GC.L / 2 - 15, GC.L / 2 + 14])
-      for (let x = 0; x < GC.W; x++) {
-        if (g.world.get(x, G - 1, z) !== B.SAND || g.world.get(x, G, z) !== B.AIR) continue;
-        cols++;
-        assert.strictEqual(g.world.surface(x, z), G - 1, `trench at ${x},${z}`);
-      }
-    assert(cols > 40, 'found the trench');
   },
   'walking into a one-block ledge steps up onto it; two blocks still need a jump'() {
     for (const [height, climbs] of [[1, true], [2, false]]) {

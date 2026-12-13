@@ -448,7 +448,7 @@
         d.receiveShadow = true;
         this.scene.add(mesh, d);
       }
-      // One water sheet around the arena (never over it, or it would flood the trench and vault stairs):
+      // One water sheet around the arena (never over it, or it would flood any craters dug in the arena):
       // it shows only where the lake basins dip below it.
       const water = new THREE.MeshPhongMaterial({ color: 0x2f7fc4, shininess: 90, specular: 0xbfe0ff, transparent: true, opacity: 0.88 });
       const sheet = (x0, x1, z0, z1, mat, y) => {

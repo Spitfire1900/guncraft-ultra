@@ -8,7 +8,7 @@
   // part there. A 4-part weapon has only four spawners, so each is its own unit and all four parts
   // are always out: two on each half, swapping as parts rotate. Per weapon: 2-part 8, 3-part 6,
   // 4-part 4. Every spot is open ground or the watchtower top (stairs); trees and ruined walls
-  // are kept off them. The 4-part spawners by the vaults sit beside the top of each staircase.
+  // are kept off them. Nothing is underground.
   const SPOTS = [
     ['sword', 23, 4], ['bow', 41, 4], ['bow', 14, 9], ['sword', 50, 9],
     ['sword', 12, 24], ['bow', 52, 20], ['bow', 27, 24], ['sword', 38, 26],
@@ -167,40 +167,6 @@
       for (const [cx, cz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) fill(tx + cx, G + 1, tz + cz, tx + cx, G + 4, tz + cz, B.WOOD);
       fill(tx - 2, G + 5, tz - 2, tx + 2, G + 5, tz + 2, B.PLANKS);
       for (let i = 0; i < 5; i++) fill(tx - 8 + i + 1, G + 1, tz, tx - 8 + i + 1, G + 1 + i, tz, B.PLANKS);
-
-      // Shallow sandy trench across mid-field: crouch in it for cover, hop straight out of it.
-      for (let x = 6; x < W - 6; x++) {
-        if (Math.abs(x - 32) < 7 || (x > 16 && x < 22)) continue;
-        const z = half - 15;
-        const y = this.surface(x, z);
-        fill(x, G, z, x, y + 6, z + 1, B.AIR);
-        fill(x, G - 1, z, x, G - 1, z + 1, B.SAND);
-      }
-
-      // Buried vaults holding top-tier parts, each reached by a staircase.
-      for (const [vx, vz, shaft] of [[10, 38, true], [53, 42, true]]) {
-        fill(vx - 3, 2, vz - 3, vx + 3, 6, vz + 3, B.BRICK);
-        fill(vx - 2, 3, vz - 2, vx + 2, 5, vz + 2, B.AIR);
-        if (shaft) {
-          // Stairs down so you can walk out again.
-          for (let i = 0; i < 7; i++) {
-            const sz = vz + 8 - i, floor = G - i - 1;
-            fill(vx, floor, sz, vx + 1, floor, sz, B.PLANKS);
-            fill(vx, floor + 1, sz, vx + 1, floor + 4, sz, B.AIR);
-          }
-          // Where the ground rises above the top step, keep climbing until it is one step away.
-          for (let k = 1; k < 10; k++) {
-            const sz = vz + 8 + k, floor = G - 1 + k;
-            if (Math.max(this.surface(vx, sz), this.surface(vx + 1, sz)) <= floor) break;
-            fill(vx, floor, sz, vx + 1, floor, sz, B.PLANKS);
-            fill(vx, floor + 1, sz, vx + 1, floor + 4, sz, B.AIR);
-          }
-          fill(vx, 3, vz + 1, vx + 1, 5, vz + 2, B.AIR);
-        } else {
-          const y = this.surface(vx, vz) + 1;
-          fill(vx, y, vz, vx, y, vz, B.BRICK); // tell-tale marker stone
-        }
-      }
 
       // Mirror the built half.
       for (let y = 0; y < H; y++)
