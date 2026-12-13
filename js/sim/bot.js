@@ -3,7 +3,9 @@
   'use strict';
   const { WEAPONS, DIFFICULTY, dist3, clamp } = GC;
 
-  const ROLES = ['attacker', 'attacker', 'support', 'support', 'defender'];
+  // Roles in fill order, so any team size gets a mix: 4 per team is 2 attackers, 1 support and
+  // 1 defender; 5 adds a second support. Slot 0 (the human, on blue) takes the first attacker.
+  const ROLES = ['attacker', 'support', 'defender', 'attacker', 'support'];
   // Ranges at which each weapon is worth using.
   const RANGE = {
     pickaxe: [0, 4], sword: [0, 6], hammer: [0, 6], drill: [0, 6], bow: [3, 40], rifle: [2, 70],

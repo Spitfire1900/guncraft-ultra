@@ -18,6 +18,12 @@
     ['blunderbuss', 13, 47], ['rocket', 56, 51], ['rail', 32, 45], ['rocket', 5, 51], ['blunderbuss', 59, 52],
     ['rail', 10, 40],
   ];
+  // One spawn spot per player, centred on the base: 3 blocks apart, or 4 when the count is even so
+  // every spot stays on a block centre (4 per team: -6, -2, 2, 6; 5 per team: -6, -3, 0, 3, 6).
+  const spawnOffsets = (n) => {
+    const gap = n % 2 ? 3 : 4;
+    return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * gap);
+  };
   const nearSpot = (x, z, r) => SPOTS.some(([, sx, sz, fy]) => fy === undefined && Math.abs(sx - x) <= r && Math.abs(sz - z) <= r);
 
   class World {
@@ -33,7 +39,7 @@
         return {
           team,
           pad: { x: 32.5, y: G + 1, z: mz(12) + 0.5 },
-          spawns: [-6, -3, 0, 3, 6].map((dx) => ({ x: 32.5 + dx, y: G + 1, z: mz(5) + 0.5 })),
+          spawns: spawnOffsets(GC.PER_TEAM).map((dx) => ({ x: 32.5 + dx, y: G + 1, z: mz(5) + 0.5 })),
         };
       });
       this.cubeHome = { x: 32.5, y: G + 2, z: L / 2 };
