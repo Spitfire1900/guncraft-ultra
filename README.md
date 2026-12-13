@@ -2,9 +2,9 @@
 
 # Guncraft Ultra
 
-A blocky 4v4 arena game: scavenge weapon parts, grab the Golden Cube and plant it in the enemy base.
+A blocky 5v5 arena game: scavenge weapon parts, grab the Golden Cube and plant it in the enemy base.
 Forked from [Guncraft](https://github.com/Spitfire1900/guncraft) and since grown into its own game.
-You and 3 CPU teammates play against 4 CPU opponents (Easy, Medium, Hard, Expert or Mixed).
+You and 4 CPU teammates play against 5 CPU opponents (Easy, Medium, Hard, Expert or Mixed).
 
 ## Play
 
