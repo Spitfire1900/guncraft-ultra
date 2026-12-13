@@ -8,7 +8,7 @@ You and 4 CPU teammates play against 5 CPU opponents (Easy, Medium, Hard, Expert
 
 ## Play
 
-**[▶ Play Guncraft Ultra in your browser](https://spitfire1900.github.io/guncraft-ultra/)** (desktop, keyboard and mouse)
+**[▶ Play Guncraft Ultra in your browser](https://spitfire1900.github.io/guncraft-ultra/)** (desktop; keyboard and mouse, or Xbox-style controllers)
 
 Or open `index.html` from a local copy. There is no build step or install, and it works offline.
 `index.html?demo` watches a bot play.
@@ -24,6 +24,32 @@ Or open `index.html` from a local copy. There is no build step or install, and i
 | G | drop the cube |
 | Tab / Esc / M | scores, pause, mute |
 | ~ | developer console (debug commands and cheats; type `help`) |
+
+## Controllers
+
+Xbox 360 and other controllers work through the browser's Gamepad API. Plug one in and press a
+button so the browser notices it. The menu works from the controller too.
+
+| Controller | Action |
+| --- | --- |
+| Left stick / right stick | move / look |
+| RT / LT | attack / dig |
+| Y | place a block |
+| A / B / L3 / R3 | jump, crouch (hold), sprint (toggle), crouch (toggle) |
+| LB / RB | switch weapon |
+| X | plant or defuse (hold) |
+| D-pad up / down / left / right | wall, drop the cube, switch block type, bricks for ammo |
+| Back / Start | scores, pause |
+
+Aiming slows a little while the crosshair rests on an enemy you can see. A click or key press is
+needed once before the browser will play sound.
+
+## Splitscreen
+
+Up to 4 people can share a screen: set **Players on this screen** in the menu and pick each one's
+team, together or against each other. CPU players fill the remaining places.
+Player 1 always has the keyboard and mouse. With a controller for everyone, they are handed out in
+order (player 1 gets the first); with fewer, players 2 and up take them.
 
 ## Developer console
 
@@ -76,7 +102,7 @@ middle click) to raise a wall, and in economy modes **R** to trade 12 bricks for
 ## Code
 
 - `js/sim/` — game rules, world, pathfinding and bots (no DOM, runs in Node). Tunables are in `config.js`.
-- `js/client/` — Three.js rendering, HUD, sound and input.
+- `js/client/` — Three.js rendering, HUD, sound and input (`input.js` is keyboard, controllers and splitscreen layout).
 - `js/sim/brick.js`, `brickbot.js` — the brick modes and how bots play them.
 - `node test/rules.js` — rule checks.
 - `node test/sim.js 3 medium expert` — headless bot-vs-bot matches for balancing.

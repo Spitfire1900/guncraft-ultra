@@ -10,41 +10,55 @@
 <body data-mode="menu">
   <canvas id="view"></canvas>
 
-  <div id="hud">
-    <div id="vignette"></div>
-    <div id="markers"></div>
-    <div id="top">
-      <div class="scorebar">
-        <span class="team t0">BLUE <b id="score0">0</b></span>
-        <span class="clock"><span id="timer">20:00</span><small id="limit"></small></span>
-        <span class="team t1"><b id="score1">0</b> RED</span>
+  <div id="huds"></div>
+  <div id="overview" class="board"></div>
+  <!-- One per local player; hud.js clones it. -->
+  <template id="hud-template">
+    <div class="hud">
+      <div class="vignette"></div>
+      <div class="markers"></div>
+      <div class="top">
+        <div class="scorebar">
+          <span class="team t0">BLUE <b class="score0">0</b></span>
+          <span class="clock"><span class="timer">20:00</span><small class="limit"></small></span>
+          <span class="team t1"><b class="score1">0</b> RED</span>
+        </div>
+        <div class="objective"></div>
+        <div class="messages"></div>
       </div>
-      <div id="objective"></div>
-      <div id="messages"></div>
-    </div>
-    <canvas id="minimap"></canvas>
-    <div id="feed"></div>
-    <div id="crosshair"></div>
-    <div id="hitmarker">✕</div>
-    <div id="prompt"></div>
-    <div id="progress"><div id="progressfill"></div></div>
-    <div id="bottom">
-      <div class="status">
-        <div id="hp"><div id="hpfill"></div><span id="hpnum">100</span></div>
-        <div id="materials"></div>
+      <canvas class="minimap"></canvas>
+      <div class="feed"></div>
+      <div class="crosshair"></div>
+      <div class="hitmarker">✕</div>
+      <div class="prompt"></div>
+      <div class="progress"><div class="progressfill"></div></div>
+      <div class="bottom">
+        <div class="status">
+          <div class="hp"><div class="hpfill"></div><span class="hpnum">100</span></div>
+          <div class="materials"></div>
+        </div>
+        <div class="hotbar"></div>
       </div>
-      <div id="hotbar"></div>
+      <div class="keyhints"></div>
+      <div class="death"></div>
+      <div class="scores board"></div>
+        <div class="who"></div>
     </div>
-    <div id="keyhints"><span><kbd>Shift</kbd> Sprint</span><span><kbd>Space</kbd> Jump</span><span><kbd>C</kbd> Crouch</span></div>
-    <div id="death"></div>
-    <div id="scores" class="board"></div>
-  </div>
+  </template>
 
   <div id="menu">
     <div class="panel">
       <h1>GUN<span>CRAFT</span><em>ULTRA</em></h1>
       <p class="tag">Scavenge weapon parts. Take the Golden Cube. Blow up their base.</p>
       <div id="result"></div>
+      <div id="local-players">
+        <label>Players on this screen
+          <select id="opt-players"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        </label>
+        <div id="seats"></div>
+        <p id="pad-status"></p>
+      </div>
+      <div id="lan"></div>
       <div class="options">
         <label class="wide">Game mode (applies to a new match)
           <select id="opt-mode"></select>
@@ -53,13 +67,13 @@
         <label>Players per team
           <select id="opt-team"></select>
         </label>
-        <label>Your <span id="ally-count">4</span> teammates
+        <label><span id="ally-label">Your teammates</span>
           <select id="opt-ally">
             <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
             <option value="expert">Expert</option><option value="mixed">Mixed</option>
           </select>
         </label>
-        <label>Their <span id="enemy-count">5</span> players
+        <label><span id="enemy-label">Their players</span>
           <select id="opt-enemy">
             <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
             <option value="expert">Expert</option><option value="mixed">Mixed</option>
@@ -71,6 +85,9 @@
         <label>Mouse sensitivity
           <input id="opt-sens" type="range" min="0.3" max="2.5" step="0.1">
         </label>
+        <label>Controller sensitivity
+          <input id="opt-padsens" type="range" min="0.3" max="2.5" step="0.1">
+        </label>
       </div>
       <div class="buttons">
         <button id="resume">Resume</button>
@@ -78,13 +95,22 @@
       </div>
       <div class="help">
         <div>
-          <h3>Controls</h3>
+          <h3>Keyboard and mouse</h3>
           <p><kbd>WASD</kbd> move · <kbd>Space</kbd> jump · <kbd>Shift</kbd> sprint · <kbd>C</kbd> crouch</p>
           <p><kbd>Left click</kbd> attack · <kbd>Right click</kbd> dig · <kbd>B</kbd> place block</p>
           <p>Brick modes: <kbd>F</kbd> or middle click: wall · <kbd>R</kbd> bricks for ammo</p>
           <p><kbd>1</kbd>–<kbd>9</kbd> or wheel: weapons · <kbd>Q</kbd> block type</p>
           <p><kbd>E</kbd> plant / defuse · <kbd>G</kbd> drop cube</p>
           <p><kbd>Tab</kbd> scores · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute · <kbd>~</kbd> console</p>
+        </div>
+        <div>
+          <h3>Controller (Xbox layout)</h3>
+          <p>Left stick move · right stick look</p>
+          <p><kbd>RT</kbd> attack · <kbd>LT</kbd> dig · <kbd>Y</kbd> place block</p>
+          <p><kbd>A</kbd> jump · <kbd>B</kbd> crouch (<kbd>R3</kbd> toggles) · <kbd>L3</kbd> sprint</p>
+          <p><kbd>LB</kbd> <kbd>RB</kbd> weapons · <kbd>X</kbd> plant / defuse</p>
+          <p>D-pad: ▲ wall · ▼ drop cube · ◀ block type · ▶ bricks for ammo</p>
+          <p><kbd>Back</kbd> scores · <kbd>Start</kbd> pause</p>
         </div>
         <div>
           <h3>Rules</h3>

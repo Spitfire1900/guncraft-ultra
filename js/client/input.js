@@ -100,6 +100,11 @@
     }
   }
 
+  const nothing = () => ({ forward: 0, strafe: 0, jump: false, sprint: false, crouch: false, attack: false, dig: false, place: false, interact: false });
+
+  /** Hands off: stand still, still looking the same way. */
+  const idleCommand = (actor) => ({ input: nothing(), yaw: actor.yaw, pitch: actor.pitch, actions: [] });
+
   /** One local player's controls: the keyboard, a controller, or both. */
   class Controls {
     constructor(keyboard, pad) {
@@ -159,8 +164,7 @@
 
     /** What this player wants right now; takes the queued presses with it. */
     command(actor) {
-      const input = this.keyboard ? this.keyboard.held()
-        : { forward: 0, strafe: 0, jump: false, sprint: false, crouch: false, attack: false, dig: false, place: false, interact: false };
+      const input = this.keyboard ? this.keyboard.held() : nothing();
       const s = this.state;
       if (s) {
         const move = stick(s.lx, s.ly);
@@ -196,5 +200,5 @@
     return cmd.actions.map((a) => game.act(actor, a)).filter(Boolean);
   }
 
-  Object.assign(GC, { Keyboard, Controls, applyCommand, assignDevices, layout, readPad, pads, stickShape: stick });
+  Object.assign(GC, { Keyboard, Controls, idleCommand, applyCommand, assignDevices, layout, readPad, pads, stickShape: stick });
 })((globalThis.GC = globalThis.GC || {}));

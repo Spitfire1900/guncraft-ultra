@@ -2,7 +2,6 @@
 (function (GC) {
   'use strict';
   const { W, L, WEAPONS, WEAPON_ORDER } = GC;
-  const $ = (id) => document.getElementById(id);
   const hex = (c) => '#' + c.toString(16).padStart(6, '0');
   const clock = (s) => {
     s = Math.max(0, Math.ceil(s));
@@ -13,10 +12,23 @@
     '#8c7870', '#3a5cc4', '#bc3e36', '#9ab8ff', '#ffa89c', '#d2c28c',
     '#b0503a', '#d06a42', '#6e4a44', '#4262be', '#b8423a', '#7f93c8', '#c88a80'];
   const SCALE = 2;
+  // Button names shown in prompts, for keyboard players and for controller players.
+  const KEYS = { interact: 'E', drop: 'G', material: 'Q', wall: 'F', trade: 'R' };
+  const PAD = { interact: 'X', drop: 'D-pad ▼', material: 'D-pad ◀', wall: 'D-pad ▲', trade: 'D-pad ▶' };
+  const HINTS = {
+    keys: [['Shift', 'Sprint'], ['Space', 'Jump'], ['C', 'Crouch']],
+    pad: [['L3', 'Sprint'], ['A', 'Jump'], ['B', 'Crouch'], ['Y', 'Place'], ['RT', 'Attack'], ['LT', 'Dig']],
+  };
 
   class HUD {
-    constructor() {
-      this.map = $('minimap');
+    /** One player's overlay, cloned from the page's template into `container`. */
+    constructor(container) {
+      this.root = document.getElementById('hud-template').content.firstElementChild.cloneNode(true);
+      container.appendChild(this.root);
+      this.pad = false;
+      this.width = window.innerWidth;
+      this.height = window.innerHeight;
+      this.map = this.el('minimap');
       this.showMap = false; // no minimap unless the console's "minimap" cheat turns it on
       this.map.style.display = 'none';
       this.map.width = W * SCALE;
@@ -27,11 +39,35 @@
       this.cache = {};
     }
 
+    el(name) {
+      return (this.els || (this.els = {}))[name] || (this.els[name] = this.root.querySelector('.' + name));
+    }
+
+    /** Cover one screen rectangle, shrinking everything in small ones. */
+    place(rect) {
+      const k = GC.clamp(Math.min(rect.w / 1100, rect.h / 640), 0.55, 1);
+      this.width = rect.w / k;
+      this.height = rect.h / k;
+      Object.assign(this.root.style, {
+        left: `${rect.x}px`, top: `${rect.y}px`, width: `${this.width}px`, height: `${this.height}px`, transform: `scale(${k})`,
+      });
+      this.root.classList.toggle('small', k < 0.9);
+    }
+
+    remove() { this.root.remove(); }
+
+    /** Name this pane (splitscreen only). */
+    label(actor, shown) {
+      this.set('who', shown ? `<span class="t${actor.team}">${actor.name}</span>` : '');
+    }
+
+    key(what) { return `<kbd>${(this.pad ? PAD : KEYS)[what]}</kbd>`; }
+
     /** Only touch the DOM when content changes. */
-    set(id, html) {
-      if (this.cache[id] === html) return;
-      this.cache[id] = html;
-      $(id).innerHTML = html;
+    set(name, html) {
+      if (this.cache[name] === html) return;
+      this.cache[name] = html;
+      this.el(name).innerHTML = html;
     }
 
     load(game) {
@@ -41,6 +77,8 @@
       this.messages = [];
       this.hitT = 0;
       this.hurtT = 0;
+      this.deathInfo = '';
+      this.root.querySelector('.scores').style.display = 'none';
       for (let x = 0; x < W; x++) for (let z = 0; z < L; z++) this.drawColumn(x, z);
       game.world.listeners.push((x, y, z) => this.drawColumn(x, z));
     }
@@ -146,17 +184,18 @@
         }).join('');
         const info = w.ammo !== undefined && owned ? `<em>${me.ammo[id]}</em>` : '';
         const cls = ['slot', owned ? 'owned' : n ? 'partial' : 'locked', me.weapon === id ? 'active' : ''].join(' ');
-        return `<div class="${cls}"><kbd>${i + 1}</kbd><strong style="color:${hex(w.color)}">${w.name}</strong>${info}
+        return `<div class="${cls}">${this.pad ? '' : `<kbd>${i + 1}</kbd>`}<strong style="color:${hex(w.color)}">${w.name}</strong>${info}
           <div class="pips">${pips || '<span class="pip on">always yours</span>'}</div></div>`;
       }).join('');
       this.set('hotbar', slots);
       const brick = this.game.brick;
       const shown = brick && brick.stamp ? ['planks'] : GC.MATERIALS;
-      const hint = !brick ? 'Q to switch · right-click to build'
-        : `F wall · right-click block${brick.economy ? ' · R ammo' : ' · Q to switch'}`;
+      const dig = this.pad ? '' : ' · right-click block', swap = `${this.key('material')} switch`;
+      const hint = !brick ? (this.pad ? `${swap} · <kbd>Y</kbd> place` : 'Q to switch · right-click to build')
+        : `${this.key('wall')} wall${dig}${brick.economy ? ` · ${this.key('trade')} ammo` : ` · ${swap}`}`;
       this.set('materials', shown.map((m) =>
         `<span class="${me.material === m ? 'active' : ''}">${brick && m === 'planks' ? 'bricks' : m} <b>${me.blocks[m]}</b></span>`).join('') +
-        `<small>${brick && brick.stamp ? 'F wall · right-click block' : hint}</small>`);
+        `<small>${brick && brick.stamp ? `${this.key('wall')} wall${dig}` : hint}</small>`);
     }
 
     markers(viewer, camera) {
@@ -171,7 +210,7 @@
       if (c.carrier !== viewer) list.push({ pos: target, label: 'ENEMY', cls: 't' + (1 - viewer.team), up: 7 });
       list.push({ pos: home, label: 'HOME', cls: 't' + viewer.team, up: 3 });
 
-      const w = window.innerWidth, h = window.innerHeight, v = new THREE.Vector3();
+      const w = this.width, h = this.height, v = new THREE.Vector3();
       camera.updateMatrixWorld();
       this.set('markers', list.map((m) => {
         v.set(m.pos.x, m.pos.y + m.up, m.pos.z).applyMatrix4(camera.matrixWorldInverse);
@@ -210,8 +249,9 @@
       this.set('messages', this.messages.map((m) => `<div class="${m.team === null ? '' : 't' + m.team}">${m.text}</div>`).join(''));
 
       this.set('hpnum', String(Math.ceil(viewer.hp)));
-      $('hpfill').style.width = `${Math.max(0, viewer.hp)}%`;
+      this.el('hpfill').style.width = `${Math.max(0, viewer.hp)}%`;
       this.inventory(viewer);
+      this.set('keyhints', (this.pad ? HINTS.pad : HINTS.keys).map(([k, what]) => `<span><kbd>${k}</kbd> ${what}</span>`).join(''));
       this.map.style.display = this.showMap ? '' : 'none';
       if (this.showMap) this.drawMap(viewer);
       if (viewer.alive) this.markers(viewer, camera);
@@ -219,28 +259,28 @@
 
       this.hitT = Math.max(0, this.hitT - dt);
       this.hurtT = Math.max(0, this.hurtT - dt);
-      $('hitmarker').style.opacity = this.hitT > 0 ? 1 : 0;
-      $('vignette').style.opacity = Math.max(this.hurtT * 1.8, viewer.alive && viewer.hp < 35 ? 0.45 : 0);
+      this.el('hitmarker').style.opacity = this.hitT > 0 ? 1 : 0;
+      this.el('vignette').style.opacity = Math.max(this.hurtT * 1.8, viewer.alive && viewer.hp < 35 ? 0.45 : 0);
 
       let prompt = '', progress = null;
       if (viewer.alive) {
         if (viewer.channel) {
           progress = viewer.channel.progress;
           prompt = viewer.channel.type === 'plant' ? 'Planting…' : 'Defusing…';
-        } else if (game.cube.carrier === viewer && game.onPad(viewer)) prompt = 'Hold <kbd>E</kbd> to plant the cube';
+        } else if (game.cube.carrier === viewer && game.onPad(viewer)) prompt = `Hold ${this.key('interact')} to plant the cube`;
         else if (game.brick && game.brick.bunker && game.cube.state === 'planted' && game.cube.team !== viewer.team &&
           GC.dist3(viewer.pos, game.cube.pos) < 3.5 && !game.brick.seesCube(viewer)) prompt = 'Dig until you can see the cube';
-        else if (game.canDefuse(viewer)) prompt = 'Hold <kbd>E</kbd> to defuse';
-        else if (game.cube.carrier === viewer) prompt = '<kbd>G</kbd> drop cube';
+        else if (game.canDefuse(viewer)) prompt = `Hold ${this.key('interact')} to defuse`;
+        else if (game.cube.carrier === viewer) prompt = `${this.key('drop')} drop cube`;
       }
       this.set('prompt', prompt);
-      $('progress').style.display = progress === null ? 'none' : 'block';
-      if (progress !== null) $('progressfill').style.width = `${progress * 100}%`;
+      this.el('progress').style.display = progress === null ? 'none' : 'block';
+      if (progress !== null) this.el('progressfill').style.width = `${progress * 100}%`;
 
-      $('death').style.display = viewer.alive ? 'none' : 'flex';
+      this.el('death').style.display = viewer.alive ? 'none' : 'flex';
       if (!viewer.alive) this.set('death', `${this.deathInfo || ''}<p class="count">Respawning in ${Math.ceil(viewer.respawnT)}</p>`);
 
-      $('scores').style.display = showScores ? 'flex' : 'none';
+      this.el('scores').style.display = showScores ? 'flex' : 'none';
       if (showScores) this.set('scores', this.scoreboard());
     }
   }

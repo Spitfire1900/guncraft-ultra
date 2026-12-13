@@ -1155,15 +1155,30 @@
     // ---------------------------------------------------------------- space
 
     setListener(pos, yaw) {
-      Object.assign(this.ear, { x: pos.x, y: pos.y, z: pos.z, yaw });
+      this.setListeners([{ pos, yaw }]);
+    }
+
+    /** One { pos, yaw } per person playing here. They share the speakers, so a sound is heard by whoever is nearest it. */
+    setListeners(list) {
+      this.ears = list.map((l) => ({ x: l.pos.x, y: l.pos.y, z: l.pos.z, yaw: l.yaw }));
+      Object.assign(this.ear, this.ears[0]);
+    }
+
+    nearestEar(pos) {
+      let best = this.ear, bestD = Infinity;
+      for (const e of this.ears || []) {
+        const d = Math.hypot(pos.x - e.x, pos.y - e.y, pos.z - e.z);
+        if (d < bestD) { best = e; bestD = d; }
+      }
+      return best;
     }
 
     /** Weighted count of solid blocks on the line from the listener to a point (leaves count a little). */
-    occlusion(pos) {
+    occlusion(pos, ear = this.ear) {
       const w = this.world;
       if (!w) return 0;
       const count = (tx, ty, tz) => {
-        const ox = this.ear.x, oy = this.ear.y, oz = this.ear.z;
+        const ox = ear.x, oy = ear.y, oz = ear.z;
         const dx = tx - ox, dy = ty - oy, dz = tz - oz, d = Math.hypot(dx, dy, dz);
         if (d < 1.2) return 0;
         const steps = Math.ceil(d * 2), skip = 0.8; // ignore the cells right at either end
@@ -1187,16 +1202,17 @@
 
     /** How a sound at `pos` reaches the listener. */
     spatial(pos, range) {
-      const dx = pos.x - this.ear.x, dy = pos.y - this.ear.y, dz = pos.z - this.ear.z;
+      const ear = this.nearestEar(pos);
+      const dx = pos.x - ear.x, dy = pos.y - ear.y, dz = pos.z - ear.z;
       const d = Math.hypot(dx, dy, dz);
       if (d > range) return null;
       const fade = 1 - (d / range) ** 2;
       const near = 1 / (1 + d / (range * 0.16));
       const flat = Math.hypot(dx, dz) || 1e-6;
-      const sin = Math.sin(this.ear.yaw), cos = Math.cos(this.ear.yaw);
+      const sin = Math.sin(ear.yaw), cos = Math.cos(ear.yaw);
       const right = (dx * cos - dz * sin) / flat, front = (-dx * sin - dz * cos) / flat;
       const width = Math.min(1, flat / 2.5); // nothing hard-panned when it is right on top of you
-      const occ = Math.min(3, this.occlusion(pos));
+      const occ = Math.min(3, this.occlusion(pos, ear));
       const lo = Math.floor(occ), fr = occ - lo, hi = Math.min(3, lo + 1);
       const mix = (k) => OCCLUDE[k][lo] + (OCCLUDE[k][hi] - OCCLUDE[k][lo]) * fr;
       const el = Math.atan2(dy, flat);
@@ -1385,10 +1401,10 @@
     }
 
     /** Projectiles in the air: a rocket's roar follows it (with Doppler); close passes snap or whizz by. */
-    track(game, me) {
-      const e = this.ear;
+    track(game, mine) {
       for (const p of game.projectiles) {
         const cur = { x: p.pos.x, y: p.pos.y, z: p.pos.z };
+        const e = this.nearestEar(cur);
         const prev = this.flight.get(p);
         if (p.type === 'rocket') {
           const dx = e.x - cur.x, dy = e.y - cur.y, dz = e.z - cur.z, d = Math.hypot(dx, dy, dz) || 1;
@@ -1396,7 +1412,7 @@
           this.hold('rocket|' + p.id, 'rocket', { pos: cur, rate: SPEED_OF_SOUND / (SPEED_OF_SOUND - GC.clamp(toward, -150, 150)), hold: 0.1 });
         }
         let passed = prev ? prev.passed : false;
-        if (prev && !passed && p.owner !== me && SOUNDS['flyby:' + p.type]) {
+        if (prev && !passed && !mine.includes(p.owner) && SOUNDS['flyby:' + p.type]) {
           const sx = cur.x - prev.x, sy = cur.y - prev.y, sz = cur.z - prev.z, len2 = sx * sx + sy * sy + sz * sz;
           if (len2 > 1e-6) {
             const u = GC.clamp(((e.x - prev.x) * sx + (e.y - prev.y) * sy + (e.z - prev.z) * sz) / len2, 0, 1);
@@ -1413,13 +1429,13 @@
     }
 
     /** Once a frame: listen to the space around you, keep held voices honest, follow projectiles. */
-    tick(game, me, playing) {
+    tick(game, mine, playing) {
       if (!this.ctx) return;
       this.world = game.world;
       const now = this.ctx.currentTime;
       if (playing) {
         if (now - this.probeT > 0.25) { this.probeT = now; this.probe(); }
-        if (!this._muted) this.track(game, me);
+        if (!this._muted) this.track(game, mine);
       }
       this.release(now);
     }

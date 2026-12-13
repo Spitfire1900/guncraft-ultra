@@ -15,6 +15,39 @@
   ];
   const UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
+  /** Everything that belongs to one local player's picture: cameras, the held weapon and aim outlines. */
+  class View {
+    constructor() {
+      this.camera = new THREE.PerspectiveCamera(78, 1, 0.08, 500);
+      this.camera.rotation.order = 'YXZ';
+      this.handScene = new THREE.Scene();
+      this.handCamera = new THREE.PerspectiveCamera(60, 1, 0.02, 10);
+      // Same light as the world: warm low sun from the upper left, sky fill from above, ground bounce below.
+      this.handScene.add(new THREE.HemisphereLight(0xcfe0ff, 0x7a6a4a, 1.5));
+      const handSun = new THREE.DirectionalLight(0xffe2b8, 2.6);
+      handSun.position.set(-1.2, 1.6, 0.9);
+      this.handScene.add(handSun);
+      const handRim = new THREE.DirectionalLight(0xbcd4ff, 0.7);
+      handRim.position.set(1, 0.3, -1);
+      this.handScene.add(handRim);
+      this.hand = new THREE.Group();
+      this.hand.scale.setScalar(0.65);
+      this.handScene.add(this.hand);
+
+      this.rect = { x: 0, y: 0, w: 1, h: 1 };
+      this.reset();
+    }
+
+    /** Forget the last match. */
+    reset() {
+      this.marks = null;
+      this.hand.clear();
+      this.handWeapon = null;
+      this.swing = this.bob = this.flashT = this.stepLift = 0;
+      this.eyeH = this.stepSeen = this.stepViewer = undefined;
+    }
+  }
+
   class Renderer {
     constructor(canvas) {
       const M = GC.models;
@@ -38,24 +71,30 @@
       this.decorMat = new THREE.MeshLambertMaterial({ map: tex, color: 0xfff0ea, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
       this.beamTex = this.makeBeamTexture();
 
-      this.camera = new THREE.PerspectiveCamera(78, 1, 0.08, 500);
-      this.camera.rotation.order = 'YXZ';
-      this.handScene = new THREE.Scene();
-      this.handCamera = new THREE.PerspectiveCamera(60, 1, 0.02, 10);
-      // Same light as the world: warm low sun from the upper left, sky fill from above, ground bounce below.
-      this.handScene.add(new THREE.HemisphereLight(0xcfe0ff, 0x7a6a4a, 1.5));
-      const handSun = new THREE.DirectionalLight(0xffe2b8, 2.6);
-      handSun.position.set(-1.2, 1.6, 0.9);
-      this.handScene.add(handSun);
-      const handRim = new THREE.DirectionalLight(0xbcd4ff, 0.7);
-      handRim.position.set(1, 0.3, -1);
-      this.handScene.add(handRim);
-      this.hand = new THREE.Group();
-      this.hand.scale.setScalar(0.65);
-      this.handScene.add(this.hand);
-
+      this.views = [new View()];
+      this.split = null; // (width, height) => one screen rectangle per view
       window.addEventListener('resize', () => this.resize());
       this.resize();
+    }
+
+    get camera() { return this.views[0].camera; }
+
+    /** Show `count` views, placed by `split(width, height)`. */
+    setViews(count, split) {
+      while (this.views.length < count) this.views.push(new View());
+      for (const v of this.views.splice(count)) if (v.marks && this.scene) this.scene.remove(v.marks);
+      this.split = split;
+      this.resize();
+      this.sizeShadows();
+    }
+
+    /** Every view renders the shadows again, so they get coarser in a crowded screen. */
+    sizeShadows() {
+      if (!this.sun) return;
+      const size = this.views.length > 2 ? 1024 : 2048;
+      if (this.sun.shadow.mapSize.x === size) return;
+      this.sun.shadow.mapSize.set(size, size);
+      if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     }
 
     /** Offscreen scene target plus half-res ping-pong targets for a cheap bloom. */
@@ -102,10 +141,10 @@
         { t: { value: null }, b: { value: null }, z: { value: null }, f: { value: null }, px: { value: new THREE.Vector2() }, paint: { value: 0.85 }, sharp: { value: 2.0 }, sunScr: { value: new THREE.Vector3() } });
     }
 
-    bloom() {
+    bloom(cam) {
       const r = this.renderer, run = (p, target) => { r.setRenderTarget(target); r.render(p.sc, this.fsCam); };
       // Veiling glare from the low sun: a warm wash centred where the sun sits on (or just off) the screen.
-      const cam = this.camera, v = this.sunDir.clone().transformDirection(cam.matrixWorldInverse);
+      const v = this.sunDir.clone().transformDirection(cam.matrixWorldInverse);
       const f = Math.max(-v.z + 0.35, 0.6), ty = Math.tan(cam.fov * Math.PI / 360), tx = ty * cam.aspect;
       this.passComp.m.uniforms.sunScr.value.set(0.5 + v.x / (f * tx) * 0.5, 0.5 + v.y / (f * ty) * 0.5,
         0.75 * GC.clamp((-v.z + 0.9) / 0.9, 0, 1));
@@ -142,19 +181,26 @@
     }
 
     resize() {
-      const w = window.innerWidth, h = window.innerHeight;
-      this.renderer.setSize(w, h);
+      const W0 = window.innerWidth, H0 = window.innerHeight;
+      this.renderer.setSize(W0, H0);
       if (!this.rt) this.initBloom();
+      const rects = this.split ? this.split(W0, H0) : [{ x: 0, y: 0, w: W0, h: H0 }];
+      // The views are all the same size, so they share one set of offscreen targets.
+      const { w, h } = rects[0];
       const pr = this.renderer.getPixelRatio();
-      this.rt.setSize(w * pr, h * pr);
-      this.rt.depthTexture.image = { width: Math.floor(w * pr), height: Math.floor(h * pr) };
-      for (const b of [...this.blur, this.dof, this.glow]) b.setSize(Math.ceil((w * pr) / 2), Math.ceil((h * pr) / 2));
-      // Keep the horizontal view under ~110 degrees so ultrawide screens don't stretch the edges and shrink the centre.
-      this.camera.fov = Math.min(78, 2 * Math.atan(Math.tan(55 * Math.PI / 180) / (w / h)) * 180 / Math.PI);
-      for (const c of [this.camera, this.handCamera]) {
-        c.aspect = w / h;
-        c.updateProjectionMatrix();
-      }
+      const pw = Math.floor(w * pr), ph = Math.floor(h * pr);
+      this.rt.setSize(pw, ph);
+      this.rt.depthTexture.image = { width: pw, height: ph };
+      for (const b of [...this.blur, this.dof, this.glow]) b.setSize(Math.ceil(pw / 2), Math.ceil(ph / 2));
+      this.views.forEach((v, i) => {
+        v.rect = rects[i];
+        // Keep the horizontal view under ~110 degrees so ultrawide screens don't stretch the edges and shrink the centre.
+        v.camera.fov = Math.min(78, 2 * Math.atan(Math.tan(55 * Math.PI / 180) / (w / h)) * 180 / Math.PI);
+        for (const c of [v.camera, v.handCamera]) {
+          c.aspect = w / h;
+          c.updateProjectionMatrix();
+        }
+      });
     }
 
     /** Build a fresh scene for a new match. */
@@ -205,6 +251,8 @@
       this.smoke = [];
       this.trails = new Map();
       this.rocketSmoke = new Map();
+      this.flashes = [];
+      for (const v of this.views) v.reset();
 
       this.cubeGroup = new THREE.Group();
       this.cubeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85),
@@ -227,14 +275,20 @@
         this.scene.add(b);
       }
 
-      this.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.005, 1.005, 1.005)),
+      this.sizeShadows();
+    }
+
+    /** The outlines only one player sees: the block under their crosshair, its cracks and their hammer's reach. */
+    buildMarks(v) {
+      v.marks = new THREE.Group();
+      v.highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.005, 1.005, 1.005)),
         new THREE.LineBasicMaterial({ color: 0x111111 }));
-      this.crack = new THREE.Mesh(new THREE.BoxGeometry(1.01, 1.01, 1.01),
+      v.crack = new THREE.Mesh(new THREE.BoxGeometry(1.01, 1.01, 1.01),
         new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
-      this.scene.add(this.highlight, this.crack);
-      this.handWeapon = null;
-      this.swing = 0;
-      this.bob = 0;
+      v.aimPool = [];
+      v.aimBody = null;
+      v.marks.add(v.highlight, v.crack);
+      this.scene.add(v.marks);
     }
 
     /** Free GPU resources owned by one object (box geometry and materials are shared and kept). */
@@ -730,12 +784,10 @@
       this.avatars.set(a.id, av);
     }
 
-    updateAvatars(dt, viewer, viewTeam) {
-      const camPos = this.camera.position;
+    updateAvatars(dt) {
       for (const a of this.game.actors) {
         const av = this.avatars.get(a.id);
-        av.root.visible = a.alive && a !== viewer;
-        if (!av.root.visible) continue;
+        if (!a.alive) continue;
         av.root.position.set(a.pos.x, a.pos.y, a.pos.z);
         av.root.rotation.y = a.yaw;
         av.crouch = (av.crouch || 0) + ((a.crouching ? 1 : 0) - (av.crouch || 0)) * Math.min(1, dt * 12);
@@ -759,17 +811,26 @@
         av.cube.visible = this.game.cube.carrier === a;
         const flash = a.protectT > 0 && Math.floor(this.game.elapsed * 8) % 2 === 0;
         av.head.visible = !flash;
-        // Friendly tags are always readable; enemy tags only when actually in sight.
-        const d = camPos.distanceTo(av.root.position);
-        const friend = a.team === viewTeam;
-        av.tag.material.depthTest = !friend;
-        av.tag.visible = friend ? d < 80 : d < 35 && !a.crouching; // crouching hides an enemy's tag
         const hp = Math.ceil(a.hp / 4) * 4;
         if (av.tagHp !== hp) { av.tagHp = hp; av.tag.userData.redraw(hp); }
       }
     }
 
-    updatePickups(dt, viewer) {
+    /** Who this view can see, and whose name tags it shows. */
+    showAvatars(camera, viewer, viewTeam) {
+      for (const a of this.game.actors) {
+        const av = this.avatars.get(a.id);
+        av.root.visible = a.alive && a !== viewer;
+        if (!av.root.visible) continue;
+        // Friendly tags are always readable; enemy tags only when actually in sight.
+        const d = camera.position.distanceTo(av.root.position);
+        const friend = a.team === viewTeam;
+        av.tag.material.depthTest = !friend;
+        av.tag.visible = friend ? d < 80 : d < 35 && !a.crouching; // crouching hides an enemy's tag
+      }
+    }
+
+    updatePickups(dt) {
       const M = GC.models, live = new Set();
       for (const p of this.game.pickups) {
         live.add(p.id);
@@ -817,17 +878,23 @@
         m.group.position.set(p.pos.x, p.pos.y, p.pos.z);
         m.spin.position.y = 0.45 + Math.sin(this.game.elapsed * 3 + p.id) * 0.08;
         m.spin.rotation.y += dt * 2;
-        if (m.label) m.label.visible = this.camera.position.distanceTo(m.group.position) < 11;
-        // A part the viewer already holds gets a faint, thin beacon; a part they still need stays bright.
+      }
+      for (const [id, m] of this.pickupMeshes) {
+        if (!live.has(id)) { m.group.traverse((o) => this.release(o)); this.scene.remove(m.group); this.pickupMeshes.delete(id); }
+      }
+    }
+
+    /** Part labels show up close; a part the viewer already holds gets a faint, thin beacon. */
+    showPickups(camera, viewer) {
+      for (const p of this.game.pickups) {
+        const m = this.pickupMeshes.get(p.id);
+        if (m.label) m.label.visible = camera.position.distanceTo(m.group.position) < 11;
         const owned = !!(viewer && p.type === 'part' && viewer.parts.has(p.weapon + ':' + p.index));
         if (m.beam && m.owned !== owned) {
           m.owned = owned;
           for (const c of m.beam.children) c.material.opacity = c.material.userData.base * (owned ? 0.16 : 1);
           m.beam.scale.set(owned ? 0.5 : 1, 1, owned ? 0.5 : 1);
         }
-      }
-      for (const [id, m] of this.pickupMeshes) {
-        if (!live.has(id)) { m.group.traverse((o) => this.release(o)); this.scene.remove(m.group); this.pickupMeshes.delete(id); }
       }
     }
 
@@ -915,6 +982,7 @@
       this.scene.add(m);
       this.effects.push({ m, life, max: life, grow, base: size, alpha: opacity, sprite: true,
         v: vel ? new THREE.Vector3(vel.x, vel.y, vel.z) : null });
+      return m;
     }
 
     /** Hot sparks: small unlit cubes that fall and fade. */
@@ -939,15 +1007,20 @@
       if (weapon === 'rail') this.puff(pos, hot, 0.3, 0.3, 1.6, 0.9, true);
     }
 
-    /** Muzzle flash for a ranged shot: in the first-person hand for the viewer, at the barrel for everyone else. */
-    muzzle(actor, weapon, isViewer) {
+    /**
+     * Muzzle flash for a ranged shot: at the barrel for everyone else, and for the shooter (view
+     * number `own`, or -1) in their first-person hand.
+     */
+    muzzle(actor, weapon, own) {
       const color = { blunderbuss: 0xffb050, rocket: 0xff8a30, rail: 0xd090ff, rifle: 0x60e0d8 }[weapon];
       if (!color) return;
-      this.shotSmoke(actor, weapon, isViewer);
-      if (isViewer) { this.flashT = 0.07; this.flashColor = color; return; }
+      this.shotSmoke(actor, weapon);
+      const v = this.views[own];
+      if (v) { v.flashT = 0.07; v.flashColor = color; if (this.views.length === 1) return; }
       const e = actor.eye(), d = GC.lookDir(actor.yaw, actor.pitch);
       const at = { x: e.x + d.x * 0.9 - Math.cos(actor.yaw) * 0.3, y: e.y - 0.3 + d.y * 0.9, z: e.z + d.z * 0.9 + Math.sin(actor.yaw) * 0.3 };
-      this.puff(at, color, 0.5, 0.08, 0.6, 1, true);
+      const m = this.puff(at, color, 0.5, 0.08, 0.6, 1, true);
+      if (m && v) this.flashes.push({ m, own });
     }
 
     // ---------------------------------------------------------------- powder smoke
@@ -997,7 +1070,7 @@
     }
 
     /** Black-powder style: a gun or launcher belches a big, lingering cloud that obscures the view through it. */
-    shotSmoke(actor, weapon, isViewer) {
+    shotSmoke(actor, weapon) {
       const spec = {
         blunderbuss: { n: 34, speed: [3, 11], cone: 0.35, size: 0.9, grow: [3.6, 5.2], life: [8, 11], alpha: 0.78 },
         rifle: { n: 22, speed: [3, 9], cone: 0.18, size: 0.8, grow: [2.8, 4.0], life: [7, 10], alpha: 0.74 },
@@ -1215,104 +1288,109 @@
       } else this.cubeMesh.material.emissive.setHex(0xb07800);
     }
 
-    setView(viewer) {
+    placeCamera(v, viewer) {
       if (viewer.alive) {
         // Ease the eye down and up as you crouch and stand.
         const eyeH = viewer.eye().y - viewer.pos.y;
-        this.eyeH = this.eyeH === undefined ? eyeH : this.eyeH + (eyeH - this.eyeH) * 0.25;
+        v.eyeH = v.eyeH === undefined ? eyeH : v.eyeH + (eyeH - v.eyeH) * 0.25;
         // Stepping up a block lifts you instantly; the camera glides up after it.
-        if (this.stepSeen !== undefined && viewer === this.stepViewer && (viewer.stepped || 0) > this.stepSeen) this.stepLift = (this.stepLift || 0) - ((viewer.stepped || 0) - this.stepSeen);
-        this.stepViewer = viewer;
-        this.stepSeen = viewer.stepped || 0;
-        this.stepLift = (this.stepLift || 0) * 0.78;
-        if (Math.abs(this.stepLift) < 0.01) this.stepLift = 0;
-        this.camera.position.set(viewer.pos.x, viewer.pos.y + this.eyeH + this.stepLift, viewer.pos.z);
-        this.camera.rotation.set(viewer.pitch, viewer.yaw, 0);
+        if (v.stepSeen !== undefined && viewer === v.stepViewer && (viewer.stepped || 0) > v.stepSeen) v.stepLift -= (viewer.stepped || 0) - v.stepSeen;
+        v.stepViewer = viewer;
+        v.stepSeen = viewer.stepped || 0;
+        v.stepLift *= 0.78;
+        if (Math.abs(v.stepLift) < 0.01) v.stepLift = 0;
+        v.camera.position.set(viewer.pos.x, viewer.pos.y + v.eyeH + v.stepLift, viewer.pos.z);
+        v.camera.rotation.set(viewer.pitch, viewer.yaw, 0);
       } else {
         // Hover above the body so you can see where your gear fell.
         const eye = viewer.eye();
         const roof = this.game.world.raycast(eye.x, viewer.pos.y + 1, eye.z, 0, 1, 0, 7);
-        this.camera.position.set(eye.x, viewer.pos.y + 1 + (roof ? Math.max(0, roof.dist - 0.3) : 7), eye.z);
-        this.camera.rotation.set(-1.45, viewer.yaw, 0);
+        v.camera.position.set(eye.x, viewer.pos.y + 1 + (roof ? Math.max(0, roof.dist - 0.3) : 7), eye.z);
+        v.camera.rotation.set(-1.45, viewer.yaw, 0);
       }
     }
 
-    updateHand(dt, viewer) {
+    updateHand(dt, v, viewer) {
       const show = viewer && viewer.alive;
-      this.hand.visible = !!show;
-      this.highlight.visible = this.crack.visible = false;
-      if (!show) { this.showHammerAim(null); return; }
-      if (this.handWeapon !== viewer.weapon) {
-        this.hand.clear();
-        this.hand.add(GC.models.weapon(viewer.weapon));
-        this.handWeapon = viewer.weapon;
-        this.swing = 0.6;
+      v.hand.visible = !!show;
+      v.highlight.visible = v.crack.visible = false;
+      if (!show) { this.showHammerAim(v, null); return; }
+      if (v.handWeapon !== viewer.weapon) {
+        v.hand.clear();
+        v.hand.add(GC.models.weapon(viewer.weapon));
+        v.handWeapon = viewer.weapon;
+        v.swing = 0.6;
       }
-      this.swing = Math.max(0, this.swing - dt * 4);
-      if (viewer.mining && this.swing === 0) this.swing = 1;
+      v.swing = Math.max(0, v.swing - dt * 4);
+      if (viewer.mining && v.swing === 0) v.swing = 1;
       const speed = viewer.onGround ? Math.hypot(viewer.vel.x, viewer.vel.z) : 0;
-      this.bob += dt * speed * 1.8;
+      v.bob += dt * speed * 1.8;
       const ranged = WEAPONS[viewer.weapon].kind === 'ranged';
-      const s = Math.sin(this.swing * Math.PI);
-      this.hand.position.set(0.42 + Math.sin(this.bob) * 0.015, -0.34 + Math.abs(Math.cos(this.bob)) * 0.015 - (ranged ? 0 : s * 0.08),
-        -0.55 + (ranged ? this.swing * 0.1 : -s * 0.18));
-      this.hand.rotation.set(ranged ? this.swing * 0.2 : 0.5 - s * 1.2, ranged ? 0.04 : 0.25, 0);
-      if (!this.handFlash) {
-        this.handFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.softTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-        this.handScene.add(this.handFlash);
+      const s = Math.sin(v.swing * Math.PI);
+      v.hand.position.set(0.42 + Math.sin(v.bob) * 0.015, -0.34 + Math.abs(Math.cos(v.bob)) * 0.015 - (ranged ? 0 : s * 0.08),
+        -0.55 + (ranged ? v.swing * 0.1 : -s * 0.18));
+      v.hand.rotation.set(ranged ? v.swing * 0.2 : 0.5 - s * 1.2, ranged ? 0.04 : 0.25, 0);
+      if (!v.handFlash) {
+        v.handFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.softTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        v.handScene.add(v.handFlash);
       }
-      this.flashT = Math.max(0, (this.flashT || 0) - dt);
-      this.handFlash.visible = this.flashT > 0;
-      if (this.flashT > 0) {
-        this.hand.updateMatrixWorld();
-        this.handFlash.position.copy(this.hand.localToWorld(new THREE.Vector3(0, 0.04, -0.85)));
-        this.handFlash.material.color.setHex(this.flashColor);
-        this.handFlash.material.rotation = Math.random() * 6.28;
-        this.handFlash.scale.setScalar(0.25 + Math.random() * 0.15);
+      v.flashT = Math.max(0, v.flashT - dt);
+      v.handFlash.visible = v.flashT > 0;
+      if (v.flashT > 0) {
+        v.hand.updateMatrixWorld();
+        v.handFlash.position.copy(v.hand.localToWorld(new THREE.Vector3(0, 0.04, -0.85)));
+        v.handFlash.material.color.setHex(v.flashColor);
+        v.handFlash.material.rotation = Math.random() * 6.28;
+        v.handFlash.scale.setScalar(0.25 + Math.random() * 0.15);
       }
 
       // Block under the crosshair. The war hammer instead outlines everything its swing would hit.
       const eye = viewer.eye(), d = GC.lookDir(viewer.yaw, viewer.pitch);
       const hit = this.game.world.raycast(eye.x, eye.y, eye.z, d.x, d.y, d.z, 5);
       const aim = this.game.hammerAim ? this.game.hammerAim(viewer) : null;
-      this.showHammerAim(aim);
+      this.showHammerAim(v, aim);
       if (hit && !WEAPONS[viewer.weapon].smash) {
-        this.highlight.visible = true;
-        this.highlight.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+        v.highlight.visible = true;
+        v.highlight.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
       }
       if (viewer.mining) {
         const m = viewer.mining;
-        this.crack.visible = true;
-        this.crack.position.set(m.x + 0.5, m.y + 0.5, m.z + 0.5);
-        this.crack.material.opacity = m.progress * 0.55;
+        v.crack.visible = true;
+        v.crack.position.set(m.x + 0.5, m.y + 0.5, m.z + 0.5);
+        v.crack.material.opacity = m.progress * 0.55;
       }
     }
 
     /** Warm outlines on the blocks (or the enemy) a war hammer swing would hit right now. */
-    showHammerAim(aim) {
-      if (!this.aimPool) {
-        this.aimPool = [];
+    showHammerAim(v, aim) {
+      if (!this.aimMat) {
         this.aimMat = new THREE.LineBasicMaterial({ color: 0xffc860, transparent: true, opacity: 0.85 });
         this.aimEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01));
         this.aimEdges.userData.shared = true;
-        const body = new THREE.EdgesGeometry(new THREE.BoxGeometry(GC.ACTOR.HALF * 2 + 0.2, 1, GC.ACTOR.HALF * 2 + 0.2));
-        body.userData.shared = true;
-        this.aimBody = new THREE.LineSegments(body, new THREE.LineBasicMaterial({ color: 0xff7050, depthTest: false, transparent: true }));
-        this.aimBody.renderOrder = 5;
+        this.bodyEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(GC.ACTOR.HALF * 2 + 0.2, 1, GC.ACTOR.HALF * 2 + 0.2));
+        this.bodyEdges.userData.shared = true;
+        this.bodyMat = new THREE.LineBasicMaterial({ color: 0xff7050, depthTest: false, transparent: true });
       }
-      if (this.aimBody.parent !== this.scene) this.scene.add(this.aimBody);
+      if (!v.aimBody) {
+        v.aimBody = new THREE.LineSegments(this.bodyEdges, this.bodyMat);
+        v.aimBody.renderOrder = 5;
+        v.marks.add(v.aimBody);
+      }
       const cells = aim && aim.cells ? aim.cells : [];
-      while (this.aimPool.length < cells.length) this.aimPool.push(new THREE.LineSegments(this.aimEdges, this.aimMat));
-      this.aimPool.forEach((m, i) => {
-        if (m.parent !== this.scene) this.scene.add(m);
+      while (v.aimPool.length < cells.length) {
+        const m = new THREE.LineSegments(this.aimEdges, this.aimMat);
+        v.aimPool.push(m);
+        v.marks.add(m);
+      }
+      v.aimPool.forEach((m, i) => {
         m.visible = i < cells.length;
         if (m.visible) m.position.set(cells[i][0] + 0.5, cells[i][1] + 0.5, cells[i][2] + 0.5);
       });
-      this.aimBody.visible = !!(aim && aim.victim);
-      if (this.aimBody.visible) {
-        const v = aim.victim, h = v.tall() + 0.1;
-        this.aimBody.position.set(v.pos.x, v.pos.y + h / 2, v.pos.z);
-        this.aimBody.scale.set(1, h, 1);
+      v.aimBody.visible = !!(aim && aim.victim);
+      if (v.aimBody.visible) {
+        const t = aim.victim, h = t.tall() + 0.1;
+        v.aimBody.position.set(t.pos.x, t.pos.y + h / 2, t.pos.z);
+        v.aimBody.scale.set(1, h, 1);
       }
     }
 
@@ -1330,46 +1408,74 @@
       }
     }
 
-    render(dt, viewer, viewTeam) {
-      this.watchFrameRate();
-      // Red faces the other way down the arena, so mirror the sun to keep it low on the left of every player.
+    /** Aim the sun for one team: red faces the other way down the arena, so it is mirrored to stay on the left. */
+    faceSun(viewTeam) {
       const flip = viewTeam === 1 ? -1 : 1;
       this.sunDir.set(this.sunBase.x * flip, this.sunBase.y, this.sunBase.z * flip);
-      if (this.cloudFlip !== flip) {
-        // Clouds toward the sun glow gold; those away from it stay cool white.
-        this.cloudFlip = flip;
-        for (const c of this.clouds.children) {
-          const dx = c.position.x - W / 2, dz = c.position.z - L / 2, len = Math.hypot(dx, dz) || 1;
-          const k = Math.max(0, (dx * this.sunDir.x + dz * this.sunDir.z) / len / Math.hypot(this.sunDir.x, this.sunDir.z));
-          c.material.color.setRGB(1, 1 - 0.12 * k * k, 1 - 0.3 * k * k);
-        }
+      if (this.cloudFlip === flip) return;
+      // Clouds toward the sun glow gold; those away from it stay cool white.
+      this.cloudFlip = flip;
+      for (const c of this.clouds.children) {
+        const dx = c.position.x - W / 2, dz = c.position.z - L / 2, len = Math.hypot(dx, dz) || 1;
+        const k = Math.max(0, (dx * this.sunDir.x + dz * this.sunDir.z) / len / Math.hypot(this.sunDir.x, this.sunDir.z));
+        c.material.color.setRGB(1, 1 - 0.12 * k * k, 1 - 0.3 * k * k);
       }
+    }
+
+    /**
+     * Draw a frame. `viewers` holds, for each view, the actor whose eyes it uses, or null to look
+     * through a camera the caller has placed (the menu fly-over).
+     */
+    render(dt, viewers) {
+      this.watchFrameRate();
+      // The world moves once, however many people are looking at it.
       this.rebuild(4);
-      this.updateAvatars(dt, viewer, viewTeam);
-      this.updatePickups(dt, viewer);
+      this.updateAvatars(dt);
+      this.updatePickups(dt);
       this.updateProjectiles();
       this.updateEffects(dt);
       this.updateSmoke(dt);
       this.updateCube();
-      this.updateHand(dt, viewer);
-      const cp = this.camera.position;
+      for (const c of this.clouds.children) {
+        c.position.x += dt * 1.2;
+        if (c.position.x > W / 2 + 360) c.position.x -= 720;
+      }
+      const height = window.innerHeight;
+      this.views.forEach((v, i) => this.draw(dt, v, i, viewers[i] || null, height));
+      this.flashes = this.flashes.filter((f) => f.m.parent);
+    }
+
+    draw(dt, v, index, viewer, height) {
+      const viewTeam = viewer ? viewer.team : 0;
+      if (viewer) this.placeCamera(v, viewer);
+      this.faceSun(viewTeam);
+      if (!v.marks) this.buildMarks(v);
+      this.showAvatars(v.camera, viewer, viewTeam);
+      this.showPickups(v.camera, viewer);
+      this.updateHand(dt, v, viewer);
+      for (const o of this.views) if (o.marks) o.marks.visible = o === v;
+      for (const f of this.flashes) f.m.visible = f.own !== index;
+      const cp = v.camera.position;
       this.sky.position.copy(cp);
       this.horizon.position.set(cp.x, GC.GROUND + 1, cp.z);
       const t = new THREE.Vector3(Math.round(cp.x), Math.round(cp.y), Math.round(cp.z));
       this.sun.target.position.copy(t);
       this.sun.position.copy(t).addScaledVector(this.sunDir, 90);
-      for (const c of this.clouds.children) {
-        c.position.x += dt * 1.2;
-        if (c.position.x > W / 2 + 360) c.position.x -= 720;
-      }
-      this.renderer.setRenderTarget(this.rt);
-      this.renderer.clear();
-      this.renderer.render(this.scene, this.camera);
-      this.bloom();
+
+      const r = this.renderer, { x, y, w, h } = v.rect;
+      r.setRenderTarget(this.rt);
+      r.clear();
+      r.render(this.scene, v.camera);
+      // Only the finished picture is placed on the screen; offscreen passes use their targets whole.
+      r.setViewport(x, height - y - h, w, h);
+      r.setScissor(x, height - y - h, w, h);
+      r.setScissorTest(true);
+      this.bloom(v.camera);
       if (viewer) {
-        this.renderer.clearDepth();
-        this.renderer.render(this.handScene, this.handCamera);
+        r.clearDepth();
+        r.render(v.handScene, v.handCamera);
       }
+      r.setScissorTest(false);
     }
   }
 
