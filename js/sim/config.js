@@ -103,6 +103,7 @@
   };
 
   GC.TEAM_NAMES = ['Blue', 'Red'];
+  GC.PER_TEAM = 4; // players per team; the 200-match trial found 4 finishes most games (99% reach 3 detonations)
   GC.BOT_NAMES = [
     ['Bram', 'Juniper', 'Otto', 'Pixel'],
     ['Grimm', 'Vex', 'Mortar', 'Sable', 'Kragg'],

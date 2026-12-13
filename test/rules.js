@@ -32,9 +32,9 @@ const range = (w) => {
 };
 
 const tests = {
-  'teams are you + 4 against 5, everyone with only a pickaxe'() {
+  'teams are you + 3 against 4, everyone with only a pickaxe'() {
     const g = fresh();
-    assert.deepStrictEqual([0, 1].map((t) => g.actors.filter((a) => a.team === t).length), [5, 5]);
+    assert.deepStrictEqual([0, 1].map((t) => g.actors.filter((a) => a.team === t).length), [GC.PER_TEAM, GC.PER_TEAM]);
     for (const a of g.actors) assert.deepStrictEqual(a.weapons(), ['pickaxe']);
   },
   'every weapon past the pickaxe needs 2-5 parts; tiers 2-4 have melee and projectile options'() {

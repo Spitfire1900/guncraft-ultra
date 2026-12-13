@@ -116,7 +116,7 @@
       const pick = (d) => (d === 'mixed' ? levels[Math.floor(this.rand() * levels.length)] : d);
       for (let team = 0; team < 2; team++) {
         let bot = 0;
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < GC.PER_TEAM; i++) {
           const isPlayer = team === 0 && i === 0 && this.opts.humanPlayer;
           const diff = isPlayer ? null : pick(team === 0 ? this.opts.allyDiff : this.opts.enemyDiff);
           const name = isPlayer ? 'You' : (GC.BOT_NAMES[team][bot++] || 'Rook');
