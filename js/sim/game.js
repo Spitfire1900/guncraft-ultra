@@ -86,6 +86,10 @@
         seed: 1234, allyDiff: 'medium', enemyDiff: 'medium', scoreLimit: RULES.scoreLimit,
         duration: RULES.duration, humanPlayer: true, mode: 'classic', perTeam: GC.PER_TEAM,
       }, opts);
+      // The people playing: [{ name, team, ...extra }]. Extra fields are copied onto their actor.
+      const humans = this.opts.humans || (this.opts.humanPlayer ? [{ team: 0 }] : []);
+      const onTeam = (t) => humans.filter((h) => (h.team || 0) === t);
+      this.opts.perTeam = Math.max(this.opts.perTeam, onTeam(0).length, onTeam(1).length);
       this.rand = GC.rng(this.opts.seed * 7 + 3);
       // brick.js is optional: without it every match is classic.
       const mode = GC.MODES && GC.MODES[this.opts.mode];
@@ -114,19 +118,29 @@
 
       const levels = Object.keys(GC.DIFFICULTY);
       const pick = (d) => (d === 'mixed' ? levels[Math.floor(this.rand() * levels.length)] : d);
+      this.humans = new Array(humans.length);
+      const n = this.opts.perTeam;
+      // People take the attacking slots first, so bots keep a defender for as long as possible.
+      const order = [...new Set([0, 3, 1, 4, 2, ...Array(n).keys()])].filter((i) => i < n);
       for (let team = 0; team < 2; team++) {
+        const mine = onTeam(team);
+        const taken = new Map(mine.map((h, k) => [order[k], h]));
         let bot = 0;
-        for (let i = 0; i < this.opts.perTeam; i++) {
-          const isPlayer = team === 0 && i === 0 && this.opts.humanPlayer;
-          const diff = isPlayer ? null : pick(team === 0 ? this.opts.allyDiff : this.opts.enemyDiff);
-          const name = isPlayer ? 'You' : (GC.BOT_NAMES[team][bot++] || 'Rook');
-          const a = new Actor(this.nextId++, name, team, isPlayer, diff);
+        for (let i = 0; i < n; i++) {
+          const human = taken.get(i);
+          const diff = human ? null : pick(team === 0 ? this.opts.allyDiff : this.opts.enemyDiff);
+          const which = human ? humans.indexOf(human) : -1;
+          const name = human ? human.name || (humans.length > 1 ? `Player ${which + 1}` : 'You') : (GC.BOT_NAMES[team][bot++] || 'Rook');
+          const a = new Actor(this.nextId++, name, team, !!human, diff);
           this.actors.push(a);
           this.spawn(a, i);
-          if (!isPlayer) this.brains.push(new GC.Bot(this, a, i));
+          if (human) {
+            for (const key of Object.keys(human)) if (!(key in a)) a[key] = human[key];
+            this.humans[which] = a;
+          } else this.brains.push(new GC.Bot(this, a, i));
         }
       }
-      this.player = this.opts.humanPlayer ? this.actors[0] : null;
+      this.player = this.humans[0] || null;
     }
 
     emit(type, data = {}) {
@@ -557,6 +571,36 @@
     }
 
     // ---------------------------------------------------------------- actions
+
+    /**
+     * A one-off press by a person: 'weapon:<id>', 'weaponNext', 'weaponPrev', 'material', 'drop',
+     * 'wall' or 'trade'. Held controls go in actor.input instead. Returns a hint for that player, or null.
+     */
+    act(a, action) {
+      if (!a.alive || this.over) return null;
+      const [what, id] = action.split(':');
+      if (what === 'weapon') {
+        const w = WEAPONS[id];
+        if (!w) return null;
+        if (!a.has(id)) return `${w.name} needs ${w.parts.length} parts (${a.partCount(id)} found)`;
+        a.weapon = id;
+      } else if (what === 'weaponNext' || what === 'weaponPrev') {
+        const owned = a.weapons();
+        a.weapon = owned[(owned.indexOf(a.weapon) + (what === 'weaponNext' ? 1 : -1) + owned.length) % owned.length];
+      } else if (what === 'material') {
+        a.material = GC.MATERIALS[(GC.MATERIALS.indexOf(a.material) + 1) % GC.MATERIALS.length];
+      } else if (what === 'drop') {
+        if (this.cube.carrier === a) this.dropCube();
+      } else if (what === 'wall' && this.brick) {
+        if (!a.blockCount()) return 'Out of bricks';
+        this.brick.wall(a);
+      } else if (what === 'trade' && this.brick && this.brick.economy) {
+        const got = this.brick.trade(a);
+        return got ? `Traded ${GC.AMMO_PRICE} bricks for ${WEAPONS[got].name} ammo`
+          : `Needs ${GC.AMMO_PRICE} bricks and a gun that is low on ammo`;
+      }
+      return null;
+    }
 
     breakBlock(a, x, y, z) {
       const info = GC.BLOCKS[this.world.get(x, y, z)];

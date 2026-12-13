@@ -2,6 +2,7 @@
 'use strict';
 for (const f of ['config', 'world', 'nav', 'game', 'bot', 'brick', 'brickbot']) require(`../js/sim/${f}.js`);
 require('../js/client/footsteps.js');
+require('../js/client/input.js');
 const assert = require('assert');
 const GC = globalThis.GC;
 const { WEAPONS, B } = GC;
@@ -32,6 +33,73 @@ const range = (w) => {
 };
 
 const tests = {
+  'humans take slots on either team, keep their order and extra fields, and bots fill the rest'() {
+    const g = new GC.Game({ seed: 5, perTeam: 4, humans: [{ name: 'A', team: 1 }, { team: 0, device: 'x' }, { name: 'C', team: 1 }] });
+    assert.deepStrictEqual(g.humans.map((a) => [a.name, a.team, a.isPlayer, a.difficulty]), [['A', 1, true, null], ['Player 2', 0, true, null], ['C', 1, true, null]]);
+    assert.strictEqual(g.humans[1].device, 'x');
+    assert.strictEqual(g.player, g.humans[0]);
+    assert.deepStrictEqual([0, 1].map((t) => g.actors.filter((a) => a.team === t).length), [4, 4]);
+    assert.strictEqual(g.brains.length, 5);
+    assert(g.brains.every((b) => !b.a.isPlayer));
+    assert(g.brains.some((b) => b.a.team === 1 && b.role === 'defender'));
+    const many = new GC.Game({ seed: 5, perTeam: 4, humans: Array.from({ length: 6 }, () => ({ team: 0 })) });
+    assert.strictEqual(many.world.bases[0].spawns.length, 6);
+    assert.strictEqual(many.actors.filter((a) => a.team === 0 && a.isPlayer).length, 6);
+  },
+  'act: one-off presses switch weapons and materials and explain what is missing'() {
+    const g = fresh(), p = g.player;
+    assert(/needs 2 parts/.test(g.act(p, 'weapon:sword')));
+    give(p, 'sword');
+    assert.strictEqual(g.act(p, 'weaponNext'), null);
+    assert.strictEqual(p.weapon, 'sword');
+    g.act(p, 'weaponPrev');
+    assert.strictEqual(p.weapon, 'pickaxe');
+    g.act(p, 'material');
+    assert.strictEqual(p.material, GC.MATERIALS[1]);
+  },
+  'controllers: dead zone, button edges, sprint toggle and aim'() {
+    assert.deepStrictEqual(GC.stickShape(0.1, -0.1), { x: 0, y: 0 });
+    assert.strictEqual(GC.stickShape(0, -1).y, -1);
+    const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+    const gp = { index: 0, id: 'Xbox 360 Controller', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons };
+    Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [gp] }, configurable: true });
+    const g = fresh(), p = g.player, c = new GC.Controls(null, 0), sens = { mouse: 1, pad: 1 };
+    buttons[9].pressed = true; // still held from the menu: not a press
+    assert.strictEqual(c.poll(0.1, p, sens).pause, false);
+    buttons[9].pressed = false;
+    c.poll(0.1, p, sens);
+    buttons[9].pressed = true;
+    assert.strictEqual(c.poll(0.1, p, sens).pause, true);
+    const yaw = p.yaw;
+    Object.assign(gp, { axes: [0, -1, 1, 0] });
+    buttons[10].pressed = buttons[5].pressed = true;
+    buttons[7].value = 1;
+    c.poll(0.1, p, sens);
+    assert(p.yaw < yaw, 'right stick right turns right');
+    const cmd = c.command(p);
+    assert(cmd.input.forward === 1 && cmd.input.sprint && cmd.input.attack && !cmd.input.dig);
+    assert.deepStrictEqual(cmd.actions, ['weaponNext']);
+    assert.deepStrictEqual(c.command(p).actions, []);
+    GC.applyCommand(g, p, cmd);
+    assert(p.input.forward === 1 && p.input.sprint);
+    delete globalThis.navigator;
+  },
+  'controllers: a raw Linux Xbox pad is read with trigger and d-pad axes'() {
+    const buttons = Array.from({ length: 11 }, () => ({ pressed: false, value: 0 }));
+    const s = GC.readPad({ id: 'Xbox 360 (045e)', mapping: '', buttons, axes: [0, 0, -1, 0.5, 0, 1, 1, 0] });
+    assert(s.rt && !s.lt && s.right && s.rx === 0.5);
+  },
+  'splitscreen: devices are shared out and the screen is divided'() {
+    const d = (n, pads) => GC.assignDevices(n, pads).map((x) => x.pad);
+    assert.deepStrictEqual(d(1, [0]), [0]);
+    assert.deepStrictEqual(d(2, [0]), [null, 0]);
+    assert.deepStrictEqual(d(2, [0, 1]), [0, 1]);
+    assert.deepStrictEqual(d(4, [0, 1, 2]), [null, 0, 1, 2]);
+    assert.deepStrictEqual(d(3, []), [null, null, null]);
+    assert.strictEqual(GC.layout(2, 1600, 900)[1].y, 450);
+    assert.strictEqual(GC.layout(2, 3440, 1000)[1].x, 1720);
+    assert.strictEqual(GC.layout(4, 1600, 900).length, 4);
+  },
   'teams follow the team size with every role, everyone with only a pickaxe'() {
     const g = fresh();
     assert.deepStrictEqual([0, 1].map((t) => g.actors.filter((a) => a.team === t).length), [GC.PER_TEAM, GC.PER_TEAM]);
