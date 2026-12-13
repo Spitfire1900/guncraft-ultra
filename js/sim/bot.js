@@ -169,9 +169,10 @@
 
       if (!goal) {
         const cubeLoose = c.state === 'home' || c.state === 'dropped';
+        // The defender only falls back to the pad while the enemy has the cube: it joins its own carrier's
+        // push and otherwise holds a post between the pad and the cube, so a 4-player team still attacks.
         if (c.carrier && c.carrier.team === a.team) {
-          goal = this.role === 'defender' ? { type: 'guard', pos: spread(home, 6) }
-            : { type: 'escort', pos: spread(c.carrier.pos, 2.5) };
+          goal = { type: 'escort', pos: spread(c.carrier.pos, 2.5) };
         } else if (c.carrier) {
           // Skilled defenders cut the carrier off at home.
           const cut = this.role === 'defender' && this.cfg.smartGear > 0.4 && dist3(c.carrier.pos, home) > 18;
@@ -179,7 +180,8 @@
         } else if (cubeLoose && (this.role !== 'defender' || dist3(c.pos, home) < 40)) {
           goal = { type: 'cube', pos: c.pos };
         } else if (this.role === 'defender') {
-          goal = { type: 'guard', pos: spread(home, 7) };
+          const f = cubeLoose ? GC.DEFENDER_POST : 0;
+          goal = { type: 'guard', pos: spread({ x: home.x + (c.pos.x - home.x) * f, y: home.y, z: home.z + (c.pos.z - home.z) * f }, 7) };
         } else {
           const p = this.bestPart(70);
           goal = p ? { type: 'loot', pos: p.pos, pickup: p } : { type: 'roam', pos: spread(c.pos, 8) };

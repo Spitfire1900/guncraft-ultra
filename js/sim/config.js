@@ -106,6 +106,9 @@
   };
 
   GC.TEAM_NAMES = ['Blue', 'Red'];
+  // While the cube is loose the defender holds a post this far from its pad toward the cube
+  // (0 = on the pad). Parked on the pad it defused nearly every plant and 4-player matches stalled.
+  GC.DEFENDER_POST = 0.45;
   GC.PER_TEAM = 4; // players per team; the 200-match trial found 4 finishes most games (99% reach 3 detonations)
   GC.BOT_NAMES = [
     ['Bram', 'Juniper', 'Otto', 'Pixel'],
