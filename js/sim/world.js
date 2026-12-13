@@ -17,7 +17,7 @@
     ['hammer', 20, 30], ['rifle', 52, 36], ['drill', 21, 35], ['hammer', 43, 37],
     ['rifle', 45, 30], ['drill', 32, 28],
     ['drill', 8, 16], ['hammer', 56, 15], ['rifle', 32, 21],
-    ['blunderbuss', 13, 47], ['rocket', 56, 51], ['rail', 50, 42], ['rocket', 18, 43], ['blunderbuss', 46, 46],
+    ['blunderbuss', 13, 47], ['rocket', 40, 44], ['rail', 50, 42], ['rocket', 18, 43], ['blunderbuss', 46, 46],
     ['rail', 10, 40],
   ];
   const MID_RAIL = [12, 52]; // rail spawners on the halfway line, shared by both teams
