@@ -15,16 +15,18 @@
     ['hammer', 6, 30], ['rifle', 58, 31], ['drill', 21, 35], ['hammer', 43, 37],
     ['rifle', 50, 26, G + 6], ['drill', 32, 28],
     ['drill', 8, 16], ['hammer', 56, 15], ['rifle', 32, 21],
-    ['blunderbuss', 13, 47], ['rocket', 56, 51], ['rail', 32, 45], ['rocket', 5, 51], ['blunderbuss', 59, 52],
+    ['blunderbuss', 13, 47], ['rocket', 56, 51], ['rail', 50, 42], ['rocket', 5, 51], ['blunderbuss', 59, 52],
     ['rail', 10, 40],
   ];
+  const MID_RAIL = [12, 52]; // rail spawners on the halfway line, shared by both teams
   // One spawn spot per player, centred on the base: 3 blocks apart, or 4 when the count is even so
   // every spot stays on a block centre (4 per team: -6, -2, 2, 6; 5 per team: -6, -3, 0, 3, 6).
   const spawnOffsets = (n) => {
     const gap = n % 2 ? 3 : 4;
     return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * gap);
   };
-  const nearSpot = (x, z, r) => SPOTS.some(([, sx, sz, fy]) => fy === undefined && Math.abs(sx - x) <= r && Math.abs(sz - z) <= r);
+  const nearSpot = (x, z, r) => SPOTS.some(([, sx, sz, fy]) => fy === undefined && Math.abs(sx - x) <= r && Math.abs(sz - z) <= r) ||
+    MID_RAIL.some((sx) => Math.abs(sx - x) <= r && Math.abs(L / 2 - 0.5 - z) <= r + 0.5);
 
   class World {
     /** features: { forts, bunker } from the brick mode, if any. */
@@ -231,7 +233,12 @@
           spot(weapon, x, y, sz, GC.WEAPONS[weapon].parts.length >= 4 ? `${unit}${mirrored ? 'r' : 'b'}` : unit);
         }
       });
-      for (const x of [23, 41]) spot('rail', x, G + 1, half - 0.5, SPOTS.length + (x > 32 ? 1 : 0));
+      // Two more on the halfway line, out on the flanks beside the plaza.
+      for (const x of MID_RAIL) {
+        const y = this.surface(x, half - 1) + 1;
+        fill(x, y, half - 1, x, y + 2, half, B.AIR);
+        spot('rail', x, y, half - 0.5, SPOTS.length + (x > 32 ? 1 : 0));
+      }
     }
 
     /** Voxel DDA. dir must be normalised. */
