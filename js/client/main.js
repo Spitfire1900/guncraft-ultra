@@ -55,7 +55,7 @@
   let acc = 0, last = performance.now(), beepT = 0;
 
   const settings = { mode: 'stamp_bunker', team: String(GC.PER_TEAM), ally: 'medium', enemy: 'medium', limit: '3', sens: '1',
-    padsens: '1', players: '1', seat0: '0', seat1: '0', seat2: '0', seat3: '0' };
+    padsens: '1', players: '1', pads: 'on', seat0: '0', seat1: '0', seat2: '0', seat3: '0' };
   for (const [id, m] of Object.entries(GC.MODES)) $('opt-mode').add(new Option(m.name, id));
   for (const n of GC.TEAM_SIZES) $('opt-team').add(new Option(`${n} vs ${n}`, String(n)));
   for (let i = 0; i < 4; i++) {
@@ -72,6 +72,8 @@
   if (!GC.MODES[settings.mode]) settings.mode = 'stamp_bunker';
   if (!GC.TEAM_SIZES.includes(+settings.team)) settings.team = String(GC.PER_TEAM);
   if (![1, 2, 3, 4].includes(+settings.players)) settings.players = '1';
+  if (!['on', 'off'].includes(settings.pads)) settings.pads = 'on';
+  GC.padsEnabled = settings.pads === 'on';
   const seats = () => Array.from({ length: +settings.players }, (_, i) => +settings['seat' + i]);
   const describe = () => {
     $('mode-blurb').textContent = GC.MODES[settings.mode].blurb;
@@ -90,6 +92,7 @@
       describe();
       try { localStorage.setItem('guncraft-ultra', JSON.stringify(settings)); } catch { /* ignore */ }
       if (key === 'players' && GC.loop.onPlayers) GC.loop.onPlayers();
+      if (key === 'pads') { GC.padsEnabled = el.value === 'on'; showSeats(); if (locals.length) assign(); }
     });
   }
 
@@ -97,16 +100,17 @@
 
   /** Who is holding what, under each seat in the menu. */
   function showSeats() {
-    const list = GC.pads(), devices = devicesFor(+settings.players);
+    const list = GC.pads(), devices = devicesFor(+settings.players), ignored = GC.padsEnabled === false;
     devices.forEach((d, i) => {
       const n = list.findIndex((p) => p.index === d.pad);
       const names = [d.keyboard ? 'Keyboard & mouse' : null, n < 0 ? null : `Controller ${n + 1}`].filter(Boolean);
       const el = $('seat-row' + i).lastElementChild;
-      el.textContent = names.join(' + ') || 'Press a button on a controller';
+      el.textContent = names.join(' + ') || (ignored ? 'Nothing: controllers are ignored here' : 'Press a button on a controller');
       el.className = names.length ? '' : 'missing';
     });
-    $('pad-status').textContent = list.length ? `${list.length} controller${list.length > 1 ? 's' : ''} connected`
-      : 'Controllers appear here once you press a button on them.';
+    $('pad-status').textContent = ignored ? 'This window ignores controllers, so another game window on this computer can have them.'
+      : list.length ? `${list.length} controller${list.length > 1 ? 's' : ''} connected (running two game windows? set one to ignore them)`
+        : 'Controllers appear here once you press a button on them.';
   }
 
   /** Share out the devices again, after controllers come or go. */
@@ -230,7 +234,11 @@
   canvas.addEventListener('click', () => { if (state === 'playing' && !document.pointerLockElement) lock(); });
   // Browsers hold sound back until a click or key, which a controller's buttons don't count as.
   for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => audio.unlock());
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !demo) pause(); });
+  // Losing the mouse (Esc, or clicking another window) pauses, unless player 1 is playing on a
+  // controller: then another window on this computer can have the mouse and keyboard meanwhile.
+  document.addEventListener('pointerlockchange', () => {
+    if (!document.pointerLockElement && !demo && !(locals[0] && locals[0].hud.pad && GC.pads().length)) pause();
+  });
   window.addEventListener('blur', () => keyboard.clear());
 
   window.addEventListener('gamepadconnected', () => { assign(); showSeats(); });
