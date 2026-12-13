@@ -33,7 +33,8 @@
       this.target = null;
       this.seenFor = 0;
       this.lostFor = 0;
-      this.errX = 0; this.errY = 0; this.errT = 0;
+      this.errX = 0; this.errY = 0; this.errT = 0; this.haze = 0;
+      this.lastSeen = null;
       this.strafeDir = 1; this.strafeT = 0;
       this.stuckT = 0;
       this.lastPos = null;
@@ -71,7 +72,10 @@
       }
       if (this.target) {
         const visible = this.target.alive && this.canSee(this.target, true);
-        if (visible) { this.seenFor += dt; this.lostFor = 0; } else { this.lostFor += dt; }
+        if (visible) {
+          this.seenFor += dt; this.lostFor = 0;
+          this.lastSeen = { x: this.target.pos.x, y: this.target.pos.y, z: this.target.pos.z };
+        } else { this.lostFor += dt; }
         if (!this.target.alive || this.lostFor > 2.5) { this.target = null; this.seenFor = 0; }
       }
       this.act(dt);
@@ -254,7 +258,8 @@
       const d = t ? dist3(a.pos, t.pos) : Infinity;
       const busy = goal.type === 'plant' || goal.type === 'defuse';
       // Unarmed bots don't chase fights they can't win.
-      let engage = t && this.lostFor < 0.4;
+      // Keep shooting into smoke a little longer where the target was last seen, with worse aim (see fight).
+      let engage = t && (this.lostFor < 0.4 || (this.lostFor < 1.5 && this.haze > 0.3));
       if (engage) {
         const w = this.pickWeapon(d);
         if (WEAPONS[w].kind === 'melee') engage = d < (w === 'pickaxe' ? (busy || goal.type === 'loot' ? 3.5 : 7) : (busy ? 5 : 16));
@@ -270,17 +275,23 @@
       const a = this.a, cfg = this.cfg, inp = a.input;
       const w = WEAPONS[a.weapon];
 
-      this.errT -= dt;
-      if (this.errT <= 0) {
-        this.errT = 0.25 + this.rand() * 0.35;
-        this.errX = (this.rand() - 0.5) * 2 * cfg.aimError;
-        this.errY = (this.rand() - 0.5) * 2 * cfg.aimError;
-      }
-
       const eye = a.eye();
-      const head = this.rand() < cfg.headAim ? 1.55 : 1.0;
-      let aim = { x: t.pos.x, y: t.pos.y + (w.splash ? 0.15 : head), z: t.pos.z };
-      if (w.kind === 'ranged') {
+      // Powder smoke between bot and target throws its aim off, and the aim wanders more often.
+      const haze = this.game.smokes.length ? this.game.smokeHaze(eye, t.center()) : 0;
+      this.errT -= dt;
+      if (this.errT <= 0 || haze > this.haze + 0.25) {
+        const err = cfg.aimError + haze * GC.SMOKE_AIM_ERROR;
+        this.errT = (0.25 + this.rand() * 0.35) / (1 + haze * 2);
+        this.errX = (this.rand() - 0.5) * 2 * err;
+        this.errY = (this.rand() - 0.5) * 2 * err;
+      }
+      this.haze = haze;
+
+      // A target lost from sight (behind smoke) is aimed at where it was last seen, not where it is.
+      const tp = this.lostFor > 0 && this.lastSeen ? this.lastSeen : t.pos;
+      const head = this.rand() < cfg.headAim * (1 - Math.min(1, haze)) ? 1.55 : 1.0;
+      let aim = { x: tp.x, y: tp.y + (w.splash ? 0.15 : head), z: tp.z };
+      if (w.kind === 'ranged' && tp === t.pos) {
         const time = dist3(eye, aim) / w.speed;
         aim.x += t.vel.x * time * cfg.lead;
         aim.z += t.vel.z * time * cfg.lead;

@@ -66,6 +66,9 @@
   GC.WIND = { x: 0.45, z: 0.2 };
   // Black-powder smoke banks: [radius, seconds it stays thick enough to hide behind].
   GC.SMOKE = { blunderbuss: [2.8, 7], rifle: [2.0, 6], rocket: [2.4, 7], explosion: [3.4, 8] };
+  // Extra bot aim error (radians) per unit of smoke haze between bot and target: a line through the
+  // middle of one bank adds ~0.14 rad (8 degrees), so even experts spray through smoke.
+  GC.SMOKE_AIM_ERROR = 0.14;
 
   GC.WEAPON_ORDER = ['pickaxe', 'sword', 'bow', 'hammer', 'rifle', 'drill', 'blunderbuss', 'rocket', 'rail'];
 

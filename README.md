@@ -38,7 +38,7 @@ Press **~** during a match. It pauses the match while open. Type `help` for the 
 - Weapons are assembled from 2 to 5 parts. More parts means more power.
 - Every arrow, bullet and pellet knocks out the block it hits (base walls in Castle siege excepted).
 - The Thunder Rail's bolt passes through every player in its path and bores through up to 3 blocks, losing a third of its power with each; a headshot always kills.
-- The blunderbuss, rifle and rocket launcher (and rocket blasts) throw out thick black-powder smoke that drifts on the breeze and lingers for several seconds. It obscures the view for everyone, the shooter included, and bots can't make out anyone through it. The Thunder Rail's trail hangs in the air for 5 seconds.
+- The blunderbuss, rifle and rocket launcher (and rocket blasts) throw out thick black-powder smoke that drifts on the breeze and lingers for several seconds. It obscures the view for everyone, the shooter included, and bots can't make out anyone through it. Bots still fire into it at where they last saw you, but even thin haze throws their aim off. The Thunder Rail's trail hangs in the air for 5 seconds.
 - You step up one-block ledges without jumping. Crouching makes you harder for bots to spot and hides your name tag from enemies.
 - On death up to 4 parts drop, in pairs from one weapon, highest tier first and at most two per tier (a tier gives more only when the others run out). Everything else is destroyed.
 - Each part spawner always offers parts of the same weapon, and the part it shows changes every 2 minutes. Every part has a beacon, taller for bigger weapons, and faint when you already hold that part.

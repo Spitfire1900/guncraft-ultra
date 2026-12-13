@@ -506,6 +506,24 @@
       return false;
     }
 
+    /**
+     * How much smoke lies on the line between two points: each bank adds 0 at its edge up to 1 for a
+     * line through its middle, thinning as it ages. Thin haze that doesn't hide a target still spoils aim.
+     */
+    smokeHaze(a, b) {
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len2 = dx * dx + dy * dy + dz * dz || 1e-9;
+      let haze = 0;
+      for (const s of this.smokes) {
+        const age = this.elapsed - s.born;
+        if (age > s.life * 1.3) continue;
+        const c = this.smokeNow(s);
+        const t = clamp(((c.x - a.x) * dx + (c.y - a.y) * dy + (c.z - a.z) * dz) / len2, 0, 1);
+        const miss = Math.hypot(a.x + dx * t - c.x, a.y + dy * t - c.y, a.z + dz * t - c.z) / c.r;
+        if (miss < 1) haze += (1 - miss) * clamp(1.3 - age / s.life, 0.3, 1);
+      }
+      return Math.min(haze, 1.5);
+    }
+
     explode(at, splash, blast, dmg, owner, cause) {
       this.emit('explosion', { pos: at, radius: splash });
       this.addSmoke({ x: at.x, y: at.y + 1, z: at.z }, GC.SMOKE.explosion[0], GC.SMOKE.explosion[1]);
