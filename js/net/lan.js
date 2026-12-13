@@ -75,7 +75,7 @@
       const now = Date.now();
       for (const [id, p] of this.peers) {
         if (now - p.lastHeard > PEER_TIMEOUT_MS) p.peer.close();
-        else if (!this.playing) p.peer.send({ t: 'ping' });
+        else p.peer.send({ t: 'ping' }); // keeps quiet links (lobby, results screen) alive
       }
     }
 
@@ -301,7 +301,7 @@
       this.game = null;
       this.ready = openRoom(room, (msg, from) => this.rendezvous(msg, from)).then((rv) => {
         this.rv = rv;
-        rv.onStatus = (n) => this.status(n ? 'Looking for games on this network…' : 'Reconnecting to the matchmaking relays…');
+        rv.onStatus = (n) => { if (!this.peer) this.status(n ? 'Looking for games on this network…' : 'Reconnecting to the matchmaking relays…'); };
         this.rv.broadcast({ t: 'hello' });
         this.timer = setInterval(() => this.tick(), 1000);
       });
@@ -328,7 +328,7 @@
       if (gone) this.listHosts();
       if (this.peer) {
         if (now - this.lastHeard > PEER_TIMEOUT_MS) this.peer.close();
-        else if (!this.game) this.peer.send({ t: 'ping' });
+        else this.peer.send({ t: 'ping' });
       } else if (this.rv && now % 5000 < 1000) this.rv.broadcast({ t: 'hello' });
     }
 

@@ -144,7 +144,10 @@
     setView(session ? 'lobby' : 'idle');
   }
 
-  if (GC.loop) GC.loop.onPlayers = () => { if (session) session.syncLocal(); };
+  if (GC.loop) {
+    GC.loop.onPlayers = () => { if (session) session.syncLocal(); };
+    GC.loop.start = () => !!session; // in a LAN game only the lobby starts matches
+  }
 
   // ------------------------------------------------------------------ view
 

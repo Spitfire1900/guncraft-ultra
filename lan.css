@@ -23,8 +23,10 @@
 #lan .team-col li small { color: #8a90a8; }
 #lan .team-col li.mine span { color: var(--gold); }
 #lan .team-col li.cpu { color: #8a90a8; font-style: italic; }
-/* While in a LAN game the lobby drives everything: hide the single-player options and buttons.
-   In a match keep Resume, but a new match only comes from the lobby. */
-body[data-lan^="host-"] #menu .panel > .options, body[data-lan^="client-"] #menu .panel > .options,
+/* While in a LAN game the lobby drives the match settings: hide the single-player ones (and each local
+   player's team, which the lobby sets). In a match keep Resume; a new match only comes from the lobby. */
+body[data-lan^="host-"] .options label:is(:has(#opt-mode), :has(#opt-team), :has(#opt-ally), :has(#opt-enemy), :has(#opt-limit)),
+body[data-lan^="client-"] .options label:is(:has(#opt-mode), :has(#opt-team), :has(#opt-ally), :has(#opt-enemy), :has(#opt-limit)),
+body[data-lan^="host-"] [id^="opt-seat"], body[data-lan^="client-"] [id^="opt-seat"],
 body[data-lan$="-lobby"] #menu .panel > .buttons, body[data-lan$="-browse"] #menu .panel > .buttons,
 body[data-lan$="-match"] #start { display: none !important; }

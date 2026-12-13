@@ -111,9 +111,12 @@
   GC.DEFENDER_POST = 0.45;
   GC.PER_TEAM = 5; // default players per team (the menu offers GC.TEAM_SIZES). 4 and 5 both finish 92%+ of bot matches now that the defender holds a forward post (4: 94%, 10.5 min median; 5: 92%, 12.1 min)
   GC.TEAM_SIZES = [4, 5]; // team sizes the menu offers; both balance-tested in 160-match bot trials
+  // The first few are the usual line-up; the rest fill big LAN teams.
   GC.BOT_NAMES = [
-    ['Bram', 'Juniper', 'Otto', 'Pixel'],
-    ['Grimm', 'Vex', 'Mortar', 'Sable', 'Kragg'],
+    ['Bram', 'Juniper', 'Otto', 'Pixel', 'Wren', 'Clover', 'Basil', 'Tansy', 'Flint', 'Marlo',
+      'Pip', 'Hazel', 'Rowan', 'Quill', 'Fennel', 'Birch', 'Dot', 'Sorrel', 'Moss', 'Tumble'],
+    ['Grimm', 'Vex', 'Mortar', 'Sable', 'Kragg', 'Rust', 'Scorch', 'Brick', 'Shiv', 'Gravel',
+      'Hex', 'Cinder', 'Thorn', 'Slag', 'Crag', 'Bane', 'Soot', 'Rivet', 'Ash', 'Grit'],
   ];
 
   GC.rng = function (seed) {

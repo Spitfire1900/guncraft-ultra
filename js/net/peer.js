@@ -5,7 +5,7 @@
 // offer and one answer through the rendezvous.
 (function (GC) {
   'use strict';
-  const GATHER_MS = 2500;
+  const GATHER_MS = 1200; // on a LAN the local candidates come at once; this only caps the wait for the rest
 
   class Peer {
     /**
