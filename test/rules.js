@@ -110,7 +110,7 @@ const tests = {
     g.brains.length = 0;
     const per = {};
     for (const s of g.spawners) per[s.weapon] = (per[s.weapon] || 0) + 1;
-    assert.deepStrictEqual(per, { sword: 8, bow: 8, hammer: 6, rifle: 6, drill: 6, blunderbuss: 4, rocket: 4, rail: 6 });
+    assert.deepStrictEqual(per, { sword: 6, bow: 6, hammer: 6, rifle: 6, drill: 6, blunderbuss: 6, rocket: 6, rail: 6 });
     const shown = () => g.spawners.map((s) => s.pickup && s.pickup.weapon + ':' + s.pickup.index);
     assert(g.spawners.every((s) => s.pickup && s.pickup.weapon === s.weapon));
     // Mirrored spawners show both teams the same part; a weapon's spawners show different parts.

@@ -6,16 +6,18 @@
   // Part spawners, listed for the blue half and mirrored. Each one only ever offers parts of its
   // own weapon. For 2- and 3-part weapons a mirrored pair shares a unit, so both teams see the same
   // part there. A weapon of 4 or more parts gives every spawner its own unit, so all its parts are
-  // always out. Per weapon: sword and bow 8, hammer and rifle 6, drill 6, blunderbuss and rocket 4,
-  // Thunder Rail (5 parts) 6. Every spot is open ground or the watchtower top (stairs); trees and ruined walls
-  // are kept off them. Nothing is underground.
+  // always out. Per weapon: 6 each, 3 on each half (Thunder Rail: 2 per half plus 2 on the halfway line,
+  // all out on the flanks).
+  // The 3- and 4-part spots sit near the central lanes bots actually walk; spawners out on the flanks or
+  // up the watchtower were almost never visited, so those weapons were almost never finished. Every
+  // spot is open ground; trees and ruined walls are kept off them. Nothing is underground.
   const SPOTS = [
     ['sword', 23, 4], ['bow', 41, 4], ['bow', 14, 9], ['sword', 50, 9],
-    ['sword', 12, 24], ['bow', 52, 20], ['bow', 27, 24], ['sword', 38, 26],
-    ['hammer', 6, 30], ['rifle', 58, 31], ['drill', 21, 35], ['hammer', 43, 37],
-    ['rifle', 50, 26, G + 6], ['drill', 32, 28],
+    ['sword', 12, 24], ['bow', 52, 20], ['blunderbuss', 27, 24], ['rocket', 38, 26],
+    ['hammer', 20, 30], ['rifle', 52, 36], ['drill', 21, 35], ['hammer', 43, 37],
+    ['rifle', 45, 30], ['drill', 32, 28],
     ['drill', 8, 16], ['hammer', 56, 15], ['rifle', 32, 21],
-    ['blunderbuss', 13, 47], ['rocket', 56, 51], ['rail', 50, 42], ['rocket', 5, 51], ['blunderbuss', 59, 52],
+    ['blunderbuss', 13, 47], ['rocket', 56, 51], ['rail', 50, 42], ['rocket', 18, 43], ['blunderbuss', 46, 46],
     ['rail', 10, 40],
   ];
   const MID_RAIL = [12, 52]; // rail spawners on the halfway line, shared by both teams

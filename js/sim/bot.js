@@ -120,10 +120,12 @@
       for (const p of game.pickups) {
         if (!game.wants(a, p) || (this.giveUp.get(p.id) || 0) > game.elapsed) continue;
         let d = Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) + Math.abs(p.pos.y - a.pos.y) * 3;
-        if (d > maxDist) continue;
-        let score = d;
+        const w = p.type === 'part' && WEAPONS[p.weapon];
+        // The last missing part of a weapon better than anything carried is worth a detour.
+        const finish = w && w.parts.length > Math.max(tier, 2) && a.partCount(p.weapon) === w.parts.length - 1;
+        if (d > maxDist + (finish ? 16 : 0)) continue;
+        let score = d - (finish ? 16 : 0);
         if (p.type === 'part') {
-          const w = WEAPONS[p.weapon];
           if (a.has(p.weapon)) score += 25;
           else if (this.rand() < this.cfg.smartGear) {
             // Prefer finishing what is already started.
