@@ -32,9 +32,15 @@ const range = (w) => {
 };
 
 const tests = {
-  'teams are you + 3 against 4, everyone with only a pickaxe'() {
+  'teams follow the team size with every role, everyone with only a pickaxe'() {
     const g = fresh();
     assert.deepStrictEqual([0, 1].map((t) => g.actors.filter((a) => a.team === t).length), [GC.PER_TEAM, GC.PER_TEAM]);
+    for (const n of GC.TEAM_SIZES) {
+      const s = new GC.Game({ seed: 5, perTeam: n, humanPlayer: false });
+      assert.deepStrictEqual([0, 1].map((t) => s.actors.filter((a) => a.team === t).length), [n, n]);
+      assert.strictEqual(s.world.bases[0].spawns.length, n);
+      for (const t of [0, 1]) assert.ok(['attacker', 'support', 'defender'].every((r) => s.brains.some((b) => b.a.team === t && b.role === r)), `${n} per team: every role`);
+    }
     for (const a of g.actors) assert.deepStrictEqual(a.weapons(), ['pickaxe']);
   },
   'every weapon past the pickaxe needs 2-5 parts; tiers 2-4 have melee and projectile options'() {

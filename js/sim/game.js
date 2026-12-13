@@ -84,14 +84,14 @@
     constructor(opts = {}) {
       this.opts = Object.assign({
         seed: 1234, allyDiff: 'medium', enemyDiff: 'medium', scoreLimit: RULES.scoreLimit,
-        duration: RULES.duration, humanPlayer: true, mode: 'classic',
+        duration: RULES.duration, humanPlayer: true, mode: 'classic', perTeam: GC.PER_TEAM,
       }, opts);
       this.rand = GC.rng(this.opts.seed * 7 + 3);
       // brick.js is optional: without it every match is classic.
       const mode = GC.MODES && GC.MODES[this.opts.mode];
       const features = mode ? mode.features : [];
       this.brick = features.length ? new GC.Brick(this, features) : null;
-      this.world = new GC.World(this.opts.seed, this.brick || {});
+      this.world = new GC.World(this.opts.seed, this.brick || {}, this.opts.perTeam);
       this.events = [];
       this.actors = [];
       this.brains = [];
@@ -116,7 +116,7 @@
       const pick = (d) => (d === 'mixed' ? levels[Math.floor(this.rand() * levels.length)] : d);
       for (let team = 0; team < 2; team++) {
         let bot = 0;
-        for (let i = 0; i < GC.PER_TEAM; i++) {
+        for (let i = 0; i < this.opts.perTeam; i++) {
           const isPlayer = team === 0 && i === 0 && this.opts.humanPlayer;
           const diff = isPlayer ? null : pick(team === 0 ? this.opts.allyDiff : this.opts.enemyDiff);
           const name = isPlayer ? 'You' : (GC.BOT_NAMES[team][bot++] || 'Rook');

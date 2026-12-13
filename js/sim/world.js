@@ -31,8 +31,8 @@
     MID_RAIL.some((sx) => Math.abs(sx - x) <= r && Math.abs(L / 2 - 0.5 - z) <= r + 0.5);
 
   class World {
-    /** features: { forts, bunker } from the brick mode, if any. */
-    constructor(seed, features = {}) {
+    /** features: { forts, bunker } from the brick mode, if any. perTeam sets how many spawn spots each base gets. */
+    constructor(seed, features = {}, perTeam = GC.PER_TEAM) {
       this.features = features;
       this.data = new Uint8Array(W * H * L);
       this.listeners = [];
@@ -43,7 +43,7 @@
         return {
           team,
           pad: { x: 32.5, y: G + 1, z: mz(12) + 0.5 },
-          spawns: spawnOffsets(GC.PER_TEAM).map((dx) => ({ x: 32.5 + dx, y: G + 1, z: mz(5) + 0.5 })),
+          spawns: spawnOffsets(perTeam).map((dx) => ({ x: 32.5 + dx, y: G + 1, z: mz(5) + 0.5 })),
         };
       });
       this.cubeHome = { x: 32.5, y: G + 2, z: L / 2 };

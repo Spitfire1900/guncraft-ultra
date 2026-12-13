@@ -44,14 +44,20 @@
   let demo = false;
   let acc = 0, last = performance.now(), beepT = 0;
 
-  const settings = { mode: 'stamp_bunker', ally: 'medium', enemy: 'medium', limit: '3', sens: '1' };
+  const settings = { mode: 'stamp_bunker', team: String(GC.PER_TEAM), ally: 'medium', enemy: 'medium', limit: '3', sens: '1' };
   for (const [id, m] of Object.entries(GC.MODES)) $('opt-mode').add(new Option(m.name, id));
+  for (const n of GC.TEAM_SIZES) $('opt-team').add(new Option(`${n} vs ${n}`, String(n)));
   try { Object.assign(settings, JSON.parse(localStorage.getItem('guncraft-ultra') || '{}')); } catch { /* storage unavailable */ }
   // ?mode=castle opens straight into a mode.
   const asked = new URLSearchParams(location.search).get('mode');
   if (asked) settings.mode = asked;
   if (!GC.MODES[settings.mode]) settings.mode = 'stamp_bunker';
-  const describe = () => { $('mode-blurb').textContent = GC.MODES[settings.mode].blurb; };
+  if (!GC.TEAM_SIZES.includes(+settings.team)) settings.team = String(GC.PER_TEAM);
+  const describe = () => {
+    $('mode-blurb').textContent = GC.MODES[settings.mode].blurb;
+    $('ally-count').textContent = settings.team - 1;
+    $('enemy-count').textContent = settings.team;
+  };
   describe();
   for (const key of Object.keys(settings)) {
     const el = $('opt-' + key);
@@ -70,6 +76,7 @@
       allyDiff: settings.ally,
       enemyDiff: settings.enemy,
       scoreLimit: +settings.limit,
+      perTeam: +settings.team,
       humanPlayer: !demo,
     }, opts));
     renderer.load(game);

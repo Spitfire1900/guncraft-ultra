@@ -109,7 +109,8 @@
   // While the cube is loose the defender holds a post this far from its pad toward the cube
   // (0 = on the pad). Parked on the pad it defused nearly every plant and 4-player matches stalled.
   GC.DEFENDER_POST = 0.45;
-  GC.PER_TEAM = 5; // players per team. 4 and 5 both finish 92%+ of bot matches now that the defender holds a forward post (4: 94%, 10.5 min median; 5: 92%, 12.1 min)
+  GC.PER_TEAM = 5; // default players per team (the menu offers GC.TEAM_SIZES). 4 and 5 both finish 92%+ of bot matches now that the defender holds a forward post (4: 94%, 10.5 min median; 5: 92%, 12.1 min)
+  GC.TEAM_SIZES = [4, 5]; // team sizes the menu offers; both balance-tested in 160-match bot trials
   GC.BOT_NAMES = [
     ['Bram', 'Juniper', 'Otto', 'Pixel'],
     ['Grimm', 'Vex', 'Mortar', 'Sable', 'Kragg'],
