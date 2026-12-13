@@ -1,0 +1,30 @@
+/* LAN section of the menu (js/net/ui.js). */
+#lan { border-top: 1px solid #3a3f55; margin-top: 6px; padding-top: 10px; text-align: left; }
+#lan h3 { color: var(--gold); font-size: 15px; margin: 4px 0 8px; text-align: center; }
+#lan h3 small { color: #9aa0b8; font-weight: normal; font-size: 12px; margin-left: 6px; }
+#lan .lan-help { color: #9aa0b8; font-size: 12px; text-align: center; margin: 4px 0 10px; }
+#lan .lan-status { font-size: 12px; text-align: center; color: #cfd4e8; }
+#lan .lan-status.error { color: var(--red); }
+#lan input { width: 100%; box-sizing: border-box; margin-top: 4px; background: #23273a; color: #fff; border: 1px solid #4a5070; border-radius: 4px; padding: 6px; font: inherit; font-size: 14px; user-select: text; }
+#lan select:disabled { opacity: 0.75; }
+#lan .buttons { margin: 12px 0 4px; flex-wrap: wrap; align-items: center; }
+#lan button.quiet { background: #2d3248; color: #dfe3f5; border-bottom-color: #1b1f30; }
+#lan button.mini { padding: 3px 10px; font-size: 13px; border-bottom-width: 2px; }
+#lan ul { list-style: none; margin: 0; padding: 0; }
+#lan .hosts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border-radius: 6px; padding: 6px 10px; margin-bottom: 6px; font-size: 13px; }
+#lan .hosts li.empty { justify-content: center; color: #9aa0b8; }
+#lan .hosts small { color: #9aa0b8; }
+#lan .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+#lan .team-col { background: var(--panel); border-radius: 6px; padding: 6px 10px; min-height: 60px; }
+#lan .team-col h4 { margin: 2px 0 6px; font-size: 14px; }
+#lan .team-col h4 small { color: #9aa0b8; font-weight: normal; margin-left: 4px; }
+#lan .team-col li { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0; color: #e8eaf4; }
+#lan .team-col li span { flex: 1; }
+#lan .team-col li small { color: #8a90a8; }
+#lan .team-col li.mine span { color: var(--gold); }
+#lan .team-col li.cpu { color: #8a90a8; font-style: italic; }
+/* While in a LAN game the lobby drives everything: hide the single-player options and buttons.
+   In a match keep Resume, but a new match only comes from the lobby. */
+body[data-lan^="host-"] #menu .panel > .options, body[data-lan^="client-"] #menu .panel > .options,
+body[data-lan$="-lobby"] #menu .panel > .buttons, body[data-lan$="-browse"] #menu .panel > .buttons,
+body[data-lan$="-match"] #start { display: none !important; }

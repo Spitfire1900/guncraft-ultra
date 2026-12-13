@@ -23,9 +23,17 @@
   const MID_RAIL = [12, 52]; // rail spawners on the halfway line, shared by both teams
   // One spawn spot per player, centred on the base: 3 blocks apart, or 4 when the count is even so
   // every spot stays on a block centre (4 per team: -6, -2, 2, 6; 5 per team: -6, -3, 0, 3, 6).
+  // Big LAN teams line up in extra rows of at most 7, further back and then just in front.
+  const SPAWN_ROWS = [5, 2, 8];
   const spawnOffsets = (n) => {
-    const gap = n % 2 ? 3 : 4;
-    return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * gap);
+    const rows = Math.min(SPAWN_ROWS.length, Math.ceil(n / 7));
+    const out = [];
+    for (let r = 0, left = n; r < rows; r++) {
+      const k = Math.ceil(left / (rows - r)), gap = k % 2 ? 3 : 4;
+      for (let i = 0; i < k; i++) out.push({ dx: (i - (k - 1) / 2) * gap, z: SPAWN_ROWS[r] });
+      left -= k;
+    }
+    return out;
   };
   const nearSpot = (x, z, r) => SPOTS.some(([, sx, sz, fy]) => fy === undefined && Math.abs(sx - x) <= r && Math.abs(sz - z) <= r) ||
     MID_RAIL.some((sx) => Math.abs(sx - x) <= r && Math.abs(L / 2 - 0.5 - z) <= r + 0.5);
@@ -43,7 +51,7 @@
         return {
           team,
           pad: { x: 32.5, y: G + 1, z: mz(12) + 0.5 },
-          spawns: spawnOffsets(perTeam).map((dx) => ({ x: 32.5 + dx, y: G + 1, z: mz(5) + 0.5 })),
+          spawns: spawnOffsets(perTeam).map((o) => ({ x: 32.5 + o.dx, y: G + 1, z: mz(o.z) + 0.5 })),
         };
       });
       this.cubeHome = { x: 32.5, y: G + 2, z: L / 2 };
