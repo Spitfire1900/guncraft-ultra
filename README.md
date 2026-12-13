@@ -1,13 +1,14 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# guncraft
+# Guncraft Ultra
 
 A blocky 5v5 arena game: scavenge weapon parts, grab the Golden Cube and plant it in the enemy base.
+Forked from [Guncraft](https://github.com/Spitfire1900/guncraft) and since grown into its own game.
 You and 4 CPU teammates play against 5 CPU opponents (Easy, Medium, Hard, Expert or Mixed).
 
 ## Play
 
-**[▶ Play Guncraft in your browser](https://spitfire1900.github.io/guncraft/)** (desktop, keyboard and mouse)
+**[▶ Play Guncraft Ultra in your browser](https://spitfire1900.github.io/guncraft-ultra/)** (desktop, keyboard and mouse)
 
 Or open `index.html` from a local copy. There is no build step or install, and it works offline.
 `index.html?demo` watches a bot play.

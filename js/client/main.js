@@ -46,7 +46,7 @@
 
   const settings = { mode: 'stamp_bunker', ally: 'medium', enemy: 'medium', limit: '3', sens: '1' };
   for (const [id, m] of Object.entries(GC.MODES)) $('opt-mode').add(new Option(m.name, id));
-  try { Object.assign(settings, JSON.parse(localStorage.getItem('guncraft') || '{}')); } catch { /* storage unavailable */ }
+  try { Object.assign(settings, JSON.parse(localStorage.getItem('guncraft-ultra') || '{}')); } catch { /* storage unavailable */ }
   // ?mode=castle opens straight into a mode.
   const asked = new URLSearchParams(location.search).get('mode');
   if (asked) settings.mode = asked;
@@ -59,7 +59,7 @@
     el.addEventListener('input', () => {
       settings[key] = el.value;
       describe();
-      try { localStorage.setItem('guncraft', JSON.stringify(settings)); } catch { /* ignore */ }
+      try { localStorage.setItem('guncraft-ultra', JSON.stringify(settings)); } catch { /* ignore */ }
     });
   }
 

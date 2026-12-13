@@ -57,7 +57,7 @@
       this.input.addEventListener('keyup', (e) => e.stopPropagation());
 
       this.commands = this.buildCommands();
-      this.print('Guncraft console. Type "help" for commands, Tab to complete, ~ or Esc to close.', 'ok');
+      this.print('Guncraft Ultra console. Type "help" for commands, Tab to complete, ~ or Esc to close.', 'ok');
     }
 
     open() {
