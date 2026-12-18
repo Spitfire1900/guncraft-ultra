@@ -77,6 +77,23 @@ body[data-mode="menu"] #huds, body[data-mode="over"] #huds, body[data-mode="menu
 .death .drop { max-width: 560px; }
 .death .lost { color: var(--red); }
 .death .count { font-size: 20px; margin-top: 8px; }
+/* Killcam: red tinted edge shadow and viewfinder brackets. */
+.killcam { display: none; position: absolute; inset: 0; --kc: #ff5a4d; --kcshade: 110, 10, 10; }
+.replaying .killcam { display: block; }
+.kcshade { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(var(--kcshade), 0) 45%, rgba(var(--kcshade), .7) 100%); }
+.kcb { position: absolute; width: 64px; height: 64px; border: 6px solid var(--kc); }
+.kc1 { left: 16px; top: 16px; border-right: 0; border-bottom: 0; }
+.kc2 { right: 16px; top: 16px; border-left: 0; border-bottom: 0; }
+.kc3 { left: 16px; bottom: 16px; border-right: 0; border-top: 0; }
+.kc4 { right: 16px; bottom: 16px; border-left: 0; border-top: 0; }
+.kctab { position: absolute; left: 50%; top: 88px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; text-align: center; white-space: nowrap; background: rgba(10, 12, 24, .88); border-top: 4px solid var(--kc); border-radius: 0 0 10px 10px; padding: 8px 24px; text-shadow: none; }
+.kctab .swatch { width: 10px; height: 36px; background: var(--kc); }
+.kctab small { display: block; font-size: 12px; letter-spacing: 5px; color: #aab; text-transform: uppercase; }
+.kctab big { font-size: 22px; }
+.kcskip { position: absolute; left: 32px; bottom: 28px; font-size: 16px; }
+.kctime { position: absolute; right: 32px; bottom: 28px; font-size: 16px; }
+.kctime b { font-size: 26px; }
+.replaying .bottom, .replaying .keyhints { display: none; }
 
 .board { gap: 14px; flex-wrap: wrap; justify-content: center; }
 .scores { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 96vw; }

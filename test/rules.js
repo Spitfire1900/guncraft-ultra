@@ -2,6 +2,7 @@
 'use strict';
 for (const f of ['config', 'world', 'nav', 'game', 'bot', 'brick', 'brickbot']) require(`../js/sim/${f}.js`);
 require('../js/client/footsteps.js');
+require('../js/client/killcam.js');
 require('../js/client/input.js');
 const assert = require('assert');
 const GC = globalThis.GC;
@@ -32,7 +33,78 @@ const range = (w) => {
   return { g, p, y };
 };
 
+/** Step a range for a while, recording it, ready for a bot to kill the player. */
+const watched = () => {
+  const { g, p } = range('sword');
+  const tape = new GC.Recording(g.world), cam = new GC.Killcam(tape), foe = g.actors.find((a) => a.team !== p.team);
+  const step = (seconds) => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) { g.update(1 / 60); tape.record(g); g.events.length = 0; }
+  };
+  step(8);
+  foe.protectT = 0;
+  Object.assign(foe.pos, { x: 10.5, y: p.pos.y, z: 34.5 });
+  return { g, p, foe, tape, cam, step };
+};
+
 const tests = {
+  'killcam replays the lead-up from the killer, then ends before the respawn'() {
+    const { g, p, foe, tape, cam, step } = watched();
+    step(4);
+    g.damage(p, 500, foe, 'sword');
+    cam.died(g, p, foe, 'sword');
+    tape.record(g);
+    g.events.length = 0;
+    assert.strictEqual(cam.update(1 / 60, g), null, 'the death view comes first');
+    let shown = 0, first = null, deaths = 0;
+    for (let i = 0; i < 6 * 60 && !p.alive; i++) {
+      step(1 / 60);
+      const r = cam.update(1 / 60, g);
+      if (!r) continue;
+      first = first || { victimAlive: r.view.actors[0].alive };
+      assert.strictEqual(r.viewer.id, foe.id);
+      deaths += r.events.filter((e) => e.type === 'death' && e.id === p.id).length;
+      shown += 1 / 60;
+    }
+    assert(first.victimAlive, 'you are still standing when it starts');
+    assert.strictEqual(deaths, 1);
+    assert(shown > 3.5 && shown < GC.RULES.respawn - 0.8, 'replay ran ' + shown);
+    assert(!cam.active);
+  },
+  'killcam puts broken and placed blocks back, then changes them again on cue'() {
+    const { g, p, foe, tape, cam, step } = watched();
+    const y = p.pos.y;
+    g.world.set(10, y, 32, B.STONE);
+    step(4);
+    g.world.set(10, y, 32, B.AIR);    // broken a second before the death
+    g.world.set(10, y, 33, B.PLANKS); // and one put up
+    step(1);
+    g.damage(p, 500, foe, 'sword');
+    cam.died(g, p, foe, 'sword');
+    step(1);
+    g.world.set(10, y, 34, B.BRICK);  // built after the clip: never in it
+    const first = cam.update(1 / 60, g), past = first.view.world;
+    const at = (w) => [32, 33, 34].map((z) => w.get(10, y, z));
+    assert.deepStrictEqual(at(past), [B.STONE, B.AIR, B.AIR]);
+    assert.deepStrictEqual(at(g.world), [B.AIR, B.PLANKS, B.BRICK], 'the live world is left alone');
+    assert(first.view.stale.length >= 3);
+    for (let i = 0; i < 6 * 60 && cam.update(1 / 60, g); i++);
+    assert.deepStrictEqual(at(past), [B.AIR, B.PLANKS, B.AIR]);
+    assert.strictEqual(tape.changes.length, 1, 'replaying records nothing');
+  },
+  'killcam is skipped for deaths with no killer and dropped on respawn'() {
+    const { g, p, foe, cam, step } = watched();
+    for (const killer of [null, p]) {
+      cam.died(g, p, killer, 'fall');
+      assert(!cam.pending);
+    }
+    g.damage(p, 500, foe, 'sword');
+    cam.died(g, p, foe, 'sword');
+    step(1);
+    assert(cam.update(1 / 60, g));
+    g.spawn(p);
+    assert.strictEqual(cam.update(1 / 60, g), null);
+    assert(!cam.active);
+  },
   'humans take slots on either team, keep their order and extra fields, and bots fill the rest'() {
     const g = new GC.Game({ seed: 5, perTeam: 4, humans: [{ name: 'A', team: 1 }, { team: 0, device: 'x' }, { name: 'C', team: 1 }] });
     assert.deepStrictEqual(g.humans.map((a) => [a.name, a.team, a.isPlayer, a.difficulty]), [['A', 1, true, null], ['Player 2', 0, true, null], ['C', 1, true, null]]);

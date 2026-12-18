@@ -38,6 +38,12 @@
       this.reset();
     }
 
+    /** The camera is about to cut to someone else: drop whatever was easing or flashing. */
+    cut() {
+      this.swing = this.flashT = this.stepLift = 0;
+      this.eyeH = this.stepSeen = this.stepViewer = undefined;
+    }
+
     /** Forget the last match. */
     reset() {
       this.marks = null;
@@ -228,45 +234,27 @@
 
       this.chunks = new Map();
       this.dirty = new Set();
+      this.ground = this.scene; // where chunk meshes go: the match's go straight in the scene
       for (let cx = 0; cx < W / CHUNK; cx++)
         for (let cz = 0; cz < L / CHUNK; cz++) this.dirty.add(cx + ',' + cz);
+      this.replays = []; // by view: { view, layer } while that player watches a killcam
+      const live = this.dirty;
       game.world.listeners.push((x, y, z) => {
-        for (const dx of [-1, 0, 1])
-          for (const dz of [-1, 0, 1]) {
-            const cx = Math.floor((x + dx) / CHUNK), cz = Math.floor((z + dz) / CHUNK);
-            if (cx >= 0 && cz >= 0 && cx < W / CHUNK && cz < L / CHUNK) this.dirty.add(cx + ',' + cz);
-          }
+        this.markDirty(live, x, z);
+        // A recording keeps its own, older version of whatever just changed.
+        for (const p of this.replays) if (p) this.markDirty(p.layer.dirty, x, z);
       });
       this.rebuild(Infinity);
       this.buildWalls();
       this.buildScenery();
       this.buildHorizon();
 
-      this.avatars = new Map();
-      for (const a of game.actors) this.addAvatar(a);
-      this.pickupMeshes = new Map();
-      this.projectileMeshes = new Map();
-      this.particles = [];
-      this.effects = [];
-      this.smoke = [];
-      this.trails = new Map();
-      this.rocketSmoke = new Map();
+      // (newLayer leaves the layer in use as it found it, so read this match's chunks first.)
+      const { chunks, dirty } = this;
+      this.liveLayer = Object.assign(this.newLayer(), { ground: this.scene, chunks, dirty });
+      this.useLayer(this.liveLayer);
       this.flashes = [];
       for (const v of this.views) v.reset();
-
-      this.cubeGroup = new THREE.Group();
-      this.cubeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85),
-        new THREE.MeshLambertMaterial({ color: 0xffd23c, emissive: 0x7a5200 }));
-      this.cubeMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(this.cubeMesh.geometry),
-        new THREE.LineBasicMaterial({ color: 0xfff6c0 })));
-      this.cubeBeam = this.beam(0xffc21a, 0.26, 90, 0.42);
-      this.cubeBeam.position.y += 1.0; // rise from the cube's top so it doesn't wash the cube out
-      // Warm glow around the cube itself, like light pouring off a hot gold block.
-      this.cubeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.softTexture(), color: 0xffa820, transparent: true,
-        opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-      this.cubeGlow.scale.setScalar(3.2);
-      this.cubeGroup.add(this.cubeMesh, this.cubeBeam, this.cubeGlow);
-      this.scene.add(this.cubeGroup);
 
       // Beacons over the two target pads.
       for (const base of game.world.bases) {
@@ -276,6 +264,93 @@
       }
 
       this.sizeShadows();
+    }
+
+    /**
+     * Everything that moves or passes, under one node: actors, items, the cube, shots and effects. The match has
+     * one, and so does every killcam, so a view can show a recording while the others show the match.
+     */
+    newLayer() {
+      const layer = { root: new THREE.Group(), avatars: new Map(), pickupMeshes: new Map(), projectileMeshes: new Map(),
+        particles: [], effects: [], smoke: [], trails: new Map(), rocketSmoke: new Map() };
+      this.scene.add(layer.root);
+      layer.cubeGroup = new THREE.Group();
+      layer.cubeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85),
+        new THREE.MeshLambertMaterial({ color: 0xffd23c, emissive: 0x7a5200 }));
+      layer.cubeMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(layer.cubeMesh.geometry),
+        new THREE.LineBasicMaterial({ color: 0xfff6c0 })));
+      layer.cubeBeam = this.beam(0xffc21a, 0.26, 90, 0.42);
+      layer.cubeBeam.position.y += 1.0; // rise from the cube's top so it doesn't wash the cube out
+      // Warm glow around the cube itself, like light pouring off a hot gold block.
+      layer.cubeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.softTexture(), color: 0xffa820, transparent: true,
+        opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      layer.cubeGlow.scale.setScalar(3.2);
+      layer.cubeGroup.add(layer.cubeMesh, layer.cubeBeam, layer.cubeGlow);
+      layer.root.add(layer.cubeGroup);
+      const previous = this.layer;
+      this.useLayer(layer);
+      for (const a of this.game.actors) this.addAvatar(a);
+      if (previous) this.useLayer(previous);
+      return layer;
+    }
+
+    /** Point the update methods at one layer's objects. */
+    useLayer(layer) {
+      this.layer = layer;
+      Object.assign(this, layer);
+    }
+
+    /**
+     * Show a recording in one view in place of the match. `view.world` is the world as it was; only the chunks
+     * that differ from the live one are meshed again, under the replay's own layer.
+     */
+    startReplay(index, view) {
+      const layer = this.newLayer();
+      Object.assign(layer, { ground: layer.root, chunks: new Map(), dirty: new Set() });
+      for (const c of view.stale) this.markDirty(layer.dirty, c.x, c.z);
+      view.world.listeners.push((x, y, z) => this.markDirty(layer.dirty, x, z));
+      this.replays[index] = { view, layer };
+      this.inReplay(index, () => this.rebuild(Infinity));
+      this.views[index].cut();
+    }
+
+    /** Flag the chunk holding a column, and any neighbour whose faces or shading it touches. */
+    markDirty(set, x, z) {
+      for (const dx of [-1, 0, 1])
+        for (const dz of [-1, 0, 1]) {
+          const cx = Math.floor((x + dx) / CHUNK), cz = Math.floor((z + dz) / CHUNK);
+          if (cx >= 0 && cz >= 0 && cx < W / CHUNK && cz < L / CHUNK) set.add(cx + ',' + cz);
+        }
+    }
+
+    /** Hide the live chunks that the current layer replaces with its own, or bring them back. */
+    showLiveChunks(shown) {
+      if (this.layer === this.liveLayer) return;
+      for (const key of this.chunks.keys()) {
+        const mesh = this.liveLayer.chunks.get(key);
+        mesh.visible = mesh.userData.decor.visible = shown;
+      }
+    }
+
+    /** Run something against a view's recording: its actors and its effects. */
+    inReplay(index, fn) {
+      const layer = this.layer, game = this.game;
+      this.useLayer(this.replays[index].layer);
+      this.game = this.replays[index].view;
+      try { fn(); } finally {
+        this.useLayer(layer);
+        this.game = game;
+      }
+    }
+
+    endReplay(index) {
+      if (!this.replays[index]) return;
+      const { root } = this.replays[index].layer;
+      this.inReplay(index, () => { this.updateEffects(1e9); this.updateSmoke(1e9); }); // expire, and so free, its effects
+      this.scene.remove(root);
+      root.traverse((o) => this.release(o));
+      delete this.replays[index];
+      if (this.views[index]) this.views[index].cut();
     }
 
     /** The outlines only one player sees: the block under their crosshair, its cracks and their hammer's reach. */
@@ -754,7 +829,7 @@
           d.receiveShadow = true;
           mesh.userData.decor = d;
           this.chunks.set(key, mesh);
-          this.scene.add(mesh, d);
+          this.ground.add(mesh, d);
         }
       }
     }
@@ -780,7 +855,7 @@
       av.tagHp = null;
       av.root.add(av.tag);
       av.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      this.scene.add(av.root);
+      this.root.add(av.root);
       this.avatars.set(a.id, av);
     }
 
@@ -871,7 +946,7 @@
             M.box(spin, 0.3, 0.3, 0.3, 0x86603f, -0.06, 0, 0);
             M.box(spin, 0.2, 0.2, 0.2, 0x808084, 0.16, 0.08, 0.05);
           }
-          this.scene.add(group);
+          this.root.add(group);
           m = { group, spin, label, beam, owned: false };
           this.pickupMeshes.set(p.id, m);
         }
@@ -880,7 +955,7 @@
         m.spin.rotation.y += dt * 2;
       }
       for (const [id, m] of this.pickupMeshes) {
-        if (!live.has(id)) { m.group.traverse((o) => this.release(o)); this.scene.remove(m.group); this.pickupMeshes.delete(id); }
+        if (!live.has(id)) { m.group.traverse((o) => this.release(o)); this.root.remove(m.group); this.pickupMeshes.delete(id); }
       }
     }
 
@@ -905,7 +980,7 @@
         let m = this.projectileMeshes.get(p.id);
         if (!m) {
           m = M.projectile(p.type);
-          this.scene.add(m);
+          this.root.add(m);
           this.projectileMeshes.set(p.id, m);
         }
         m.position.set(p.pos.x, p.pos.y, p.pos.z);
@@ -932,7 +1007,7 @@
         } else if (p.type === 'rail' && Math.random() < 0.5) this.puff(p.pos, 0xc77dff, 0.25, 0.25, 0.5, 0.6, true);
       }
       for (const [id, m] of this.projectileMeshes) {
-        if (!live.has(id)) { this.scene.remove(m); this.projectileMeshes.delete(id); this.rocketSmoke.delete(id); }
+        if (!live.has(id)) { this.root.remove(m); this.projectileMeshes.delete(id); this.rocketSmoke.delete(id); }
       }
     }
 
@@ -943,7 +1018,7 @@
         const m = new THREE.Mesh(M.geo(1, 1, 1), M.mat(color));
         m.scale.setScalar(size * (0.6 + Math.random() * 0.8));
         m.position.set(pos.x, pos.y, pos.z);
-        this.scene.add(m);
+        this.root.add(m);
         this.particles.push({
           m, life: 0.35 + Math.random() * 0.5,
           v: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).multiplyScalar(speed * 2),
@@ -979,7 +1054,7 @@
       m.position.set(pos.x, pos.y, pos.z);
       m.scale.setScalar(size);
       m.material.rotation = Math.random() * 6.28;
-      this.scene.add(m);
+      this.root.add(m);
       this.effects.push({ m, life, max: life, grow, base: size, alpha: opacity, sprite: true,
         v: vel ? new THREE.Vector3(vel.x, vel.y, vel.z) : null });
       return m;
@@ -992,7 +1067,7 @@
         const m = new THREE.Mesh(GC.models.geo(1, 1, 1), GC.models.light(color, 1));
         m.scale.set(0.04, 0.04, 0.04 + Math.random() * 0.1);
         m.position.set(pos.x, pos.y, pos.z);
-        this.scene.add(m);
+        this.root.add(m);
         const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.5 + Math.random()));
         m.lookAt(pos.x + v.x, pos.y + v.y, pos.z + v.z);
         this.particles.push({ m, life: 0.2 + Math.random() * 0.3, v, spark: true });
@@ -1056,7 +1131,7 @@
      * then swells, rises and drifts on the breeze for `life` seconds, fading only towards the end.
      */
     smokePuff(pos, vel, size, grow, life, alpha, color = 0xdedad3) {
-      if (this.smoke.length > 800) { const old = this.smoke.shift(); this.scene.remove(old.m); old.m.material.dispose(); }
+      if (this.smoke.length > 800) { const old = this.smoke.shift(); this.root.remove(old.m); old.m.material.dispose(); }
       const tex = this.smokeTextures();
       const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex[Math.floor(Math.random() * tex.length)], color,
         transparent: true, opacity: 0, depthWrite: false, fog: true }));
@@ -1064,7 +1139,7 @@
       m.scale.setScalar(size);
       m.material.rotation = Math.random() * 6.28;
       m.renderOrder = 2;
-      this.scene.add(m);
+      this.root.add(m);
       this.smoke.push({ m, v: new THREE.Vector3(vel.x, vel.y, vel.z), size, grow, life, max: life, alpha,
         spin: (Math.random() - 0.5) * 0.25, rise: 0.25 + Math.random() * 0.35 });
     }
@@ -1106,7 +1181,7 @@
       for (let i = this.smoke.length - 1; i >= 0; i--) {
         const s = this.smoke[i];
         s.life -= dt;
-        if (s.life <= 0) { this.scene.remove(s.m); s.m.material.dispose(); this.smoke.splice(i, 1); continue; }
+        if (s.life <= 0) { this.root.remove(s.m); s.m.material.dispose(); this.smoke.splice(i, 1); continue; }
         const t = 1 - s.life / s.max;
         s.v.multiplyScalar(Math.exp(-dt * 2.6));              // the kick dies quickly...
         s.v.y += s.rise * dt * 0.6;                              // ...then it lifts
@@ -1143,7 +1218,7 @@
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 32), GC.models.light(0xff9a40, 1).clone());
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(pos.x, pos.y + 0.1, pos.z);
-      this.scene.add(ring);
+      this.root.add(ring);
       this.effects.push({ m: ring, life: 0.35, max: 0.35, grow: radius * 1.6, alpha: 0.6 });
       this.sparks(pos, 0xffb040, 16, radius * 2.5);
       this.burst(pos, 0x5a4a3a, 18, radius, 0.22);
@@ -1180,7 +1255,7 @@
         m.position.set(eye.x, eye.y, eye.z);
         m.rotation.order = 'YXZ';
         m.rotation.set(pitch, yaw, 0);
-        this.scene.add(m);
+        this.root.add(m);
         this.effects.push({ m, life, max: life, alpha, wave: [0.5, reach] });
       }
       if (e.victim) {
@@ -1189,7 +1264,7 @@
         ring.material.side = THREE.DoubleSide;
         ring.position.set(e.at.x, e.at.y, e.at.z);
         ring.lookAt(eye.x, eye.y, eye.z);
-        this.scene.add(ring);
+        this.root.add(ring);
         this.effects.push({ m: ring, life: 0.25, max: 0.25, grow: 0.7, alpha: 0.8 });
       }
     }
@@ -1198,12 +1273,12 @@
     smashFlash(at, radius, cells = []) {
       const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), GC.models.light(0xffd8a0, 1).clone());
       shell.position.set(at.x, at.y, at.z);
-      this.scene.add(shell);
+      this.root.add(shell);
       this.effects.push({ m: shell, life: 0.3, max: 0.3, grow: radius - 0.3, alpha: 0.28 });
       for (const [x, y, z] of cells) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), GC.models.light(0xffe6b8, 1).clone());
         m.position.set(x + 0.5, y + 0.5, z + 0.5);
-        this.scene.add(m);
+        this.root.add(m);
         this.effects.push({ m, life: 0.22, max: 0.22, alpha: 0.45 });
       }
     }
@@ -1220,7 +1295,7 @@
         t = { from: new THREE.Vector3(from.x, from.y, from.z), parts: [] };
         for (const [r, color, alpha] of [[0.025, 0xffffff, 1], [0.09, 0xc77dff, 0.6], [0.22, 0x8a50ff, 0.25]]) {
           const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 8, 1, true), GC.models.light(color, 1).clone());
-          this.scene.add(m);
+          this.root.add(m);
           const e = { m, life: LINGER, max: LINGER, grow: 0, alpha, thin: true, linger: true, len: 1 };
           this.effects.push(e);
           t.parts.push(e);
@@ -1253,7 +1328,7 @@
         p.v.y -= (p.spark ? 7 : 14) * dt;
         p.m.position.addScaledVector(p.v, dt);
         if (p.spark) p.m.scale.multiplyScalar(0.97);
-        if (p.life <= 0) { this.scene.remove(p.m); this.particles.splice(i, 1); }
+        if (p.life <= 0) { this.root.remove(p.m); this.particles.splice(i, 1); }
       }
       for (let i = this.effects.length - 1; i >= 0; i--) {
         const e = this.effects[i];
@@ -1267,7 +1342,7 @@
         else if (e.thin) { const w = e.linger ? 0.3 + 0.7 * k : k; e.m.scale.set(w, e.len || 1, w); }
         else if (e.grow) e.m.scale.setScalar(0.3 + (1 - k) * e.grow);
         if (e.life <= 0) {
-          this.scene.remove(e.m);
+          this.root.remove(e.m);
           if (!e.sprite) e.m.geometry.dispose();
           e.m.material.dispose();
           this.effects.splice(i, 1);
@@ -1430,19 +1505,34 @@
       this.watchFrameRate();
       // The world moves once, however many people are looking at it.
       this.rebuild(4);
+      this.advance(dt);
+      for (const c of this.clouds.children) {
+        c.position.x += dt * 1.2;
+        if (c.position.x > W / 2 + 360) c.position.x -= 720;
+      }
+      const height = window.innerHeight;
+      this.views.forEach((v, i) => {
+        const draw = () => {
+          // Only this view's own layer shows: the match, or the recording this player is watching.
+          for (const layer of [this.liveLayer, ...this.replays.map((p) => p && p.layer)]) if (layer) layer.root.visible = layer === this.layer;
+          this.showLiveChunks(false);
+          this.draw(dt, v, i, viewers[i] || null, height);
+          this.showLiveChunks(true);
+        };
+        if (!this.replays[i]) return draw();
+        this.inReplay(i, () => { this.rebuild(4); this.advance(dt); draw(); });
+      });
+      this.flashes = this.flashes.filter((f) => f.m.parent);
+    }
+
+    /** Move the current layer's actors, items, shots and effects on to the current game's state. */
+    advance(dt) {
       this.updateAvatars(dt);
       this.updatePickups(dt);
       this.updateProjectiles();
       this.updateEffects(dt);
       this.updateSmoke(dt);
       this.updateCube();
-      for (const c of this.clouds.children) {
-        c.position.x += dt * 1.2;
-        if (c.position.x > W / 2 + 360) c.position.x -= 720;
-      }
-      const height = window.innerHeight;
-      this.views.forEach((v, i) => this.draw(dt, v, i, viewers[i] || null, height));
-      this.flashes = this.flashes.filter((f) => f.m.parent);
     }
 
     draw(dt, v, index, viewer, height) {

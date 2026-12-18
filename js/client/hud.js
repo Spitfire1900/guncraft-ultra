@@ -234,7 +234,8 @@
         <tr><th>Player</th><th>Skill</th><th>K</th><th>D</th><th>Plants</th><th>Defuses</th></tr>${rows(t)}</table>`).join('');
     }
 
-    update(dt, viewer, camera, showScores) {
+    /** replay: the running killcam, if any, which takes the place of the death panel and your inventory. */
+    update(dt, viewer, camera, showScores, replay) {
       const game = this.game;
       this.set('score0', String(game.score[0]));
       this.set('score1', String(game.score[1]));
@@ -277,8 +278,15 @@
       this.el('progress').style.display = progress === null ? 'none' : 'block';
       if (progress !== null) this.el('progressfill').style.width = `${progress * 100}%`;
 
-      this.el('death').style.display = viewer.alive ? 'none' : 'flex';
-      if (!viewer.alive) this.set('death', `${this.deathInfo || ''}<p class="count">Respawning in ${Math.ceil(viewer.respawnT)}</p>`);
+      this.root.classList.toggle('replaying', !!replay);
+      if (replay) {
+        const k = replay.killer;
+        this.set('kctab', `<span class="swatch"></span><div><small>Killcam</small><big><b class="t${k.team}">${k.name}</b> · ${CAUSE(replay.cause)}</big></div>`);
+        this.set('kcskip', `<kbd>${this.pad ? 'A' : 'Space'}</kbd> skip`);
+        this.set('kctime', `respawn in <b>${Math.ceil(viewer.respawnT)}</b>`);
+      }
+      this.el('death').style.display = viewer.alive || replay ? 'none' : 'flex';
+      if (!viewer.alive && !replay) this.set('death', `${this.deathInfo || ''}<p class="count">Respawning in ${Math.ceil(viewer.respawnT)}</p>`);
 
       this.el('scores').style.display = showScores ? 'flex' : 'none';
       if (showScores) this.set('scores', this.scoreboard());

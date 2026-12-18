@@ -3,6 +3,9 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const STEP = 1 / 60;
+  // Debris colour by block id.
+  const BLOCK_COLORS = [0, 0x5f9a40, 0x86603f, 0x808084, 0x68502f, 0x3c7a30, 0xb28c56, 0, 0x8c7870, 0, 0, 0, 0, 0xd2c28c,
+    0xb0503a, 0xd06a42, 0x6e4a44, 0x3a5cc4, 0xbc3e36, 0x4a6ab0, 0xb05a50];
 
   const canvas = $('view');
   const renderer = new GC.Renderer(canvas);
@@ -21,7 +24,8 @@
   };
 
   let game = null;
-  let locals = []; // one per person at this device: { actor, controls, hud }
+  let locals = []; // one per person at this device: { actor, controls, hud, killcam, replay }
+  let recording = null; // the last few seconds of the match, for the killcams
   let state = 'menu'; // menu | playing | paused | over | console
   let timeScale = 1;
   const devConsole = new GC.DevConsole({
@@ -153,8 +157,11 @@
       humans: demo ? [] : teams.map((team) => ({ team })),
     }, opts));
     for (const l of locals) l.hud.remove();
+    recording = new GC.Recording(game.world);
     const actors = demo ? [game.actors[0]] : GC.loop.locals(game);
-    locals = actors.map((actor) => ({ actor, controls: demo ? null : new GC.Controls(null, null), hud: new GC.HUD($('huds')) }));
+    locals = actors.map((actor) => ({
+      actor, controls: demo ? null : new GC.Controls(null, null), hud: new GC.HUD($('huds')), killcam: new GC.Killcam(recording), replay: null,
+    }));
     assign();
     arrange(false);
     renderer.load(game);
@@ -303,6 +310,7 @@
     if (e.code === 'KeyP' || (e.code === 'Escape' && !document.pointerLockElement)) pause();
     if (demo) return;
     locals[0].hud.pad = false;
+    if (e.code === 'Space' && !e.repeat && locals[0].killcam.active) locals[0].killcam.stop();
     const action = GC.Keyboard.action(e.code);
     if (action && state === 'playing') keyboard.actions.push(action);
   });
@@ -340,10 +348,8 @@
           break;
         }
         case 'break': {
-          const color = [0, 0x5f9a40, 0x86603f, 0x808084, 0x68502f, 0x3c7a30, 0xb28c56, 0, 0x8c7870, 0, 0, 0, 0, 0xd2c28c,
-            0xb0503a, 0xd06a42, 0x6e4a44, 0x3a5cc4, 0xbc3e36, 0x4a6ab0, 0xb05a50][e.block];
           const at = { x: e.x + 0.5, y: e.y + 0.5, z: e.z + 0.5 };
-          renderer.burst(at, color, 8, 2.5, 0.13);
+          renderer.burst(at, BLOCK_COLORS[e.block], 8, 2.5, 0.13);
           audio.play('break:' + GC.soundMaterial(e.block), from(e.actor, mine, 1, at));
           if (e.actor.weapon === 'drill') audio.ease('drill', e.actor.id); // the motor stops with the block
           break;
@@ -383,7 +389,10 @@
         }
         case 'death':
           for (const l of locals) l.hud.kill(e.victim, e.attacker, e.cause);
-          if (local(e.victim)) local(e.victim).hud.deathText(e.victim, e.attacker, e.cause);
+          if (local(e.victim)) {
+            local(e.victim).hud.deathText(e.victim, e.attacker, e.cause);
+            local(e.victim).killcam.died(game, e.victim, e.attacker, e.cause);
+          }
           break;
         case 'pickup':
           if (local(e.actor)) {
@@ -426,6 +435,48 @@
     game.events.length = 0;
   }
 
+  /** Show and sound again what one player's killcam has just passed. */
+  function handleReplayEvents(index, { view, viewer, events }) {
+    const actor = (id) => view.actors.find((a) => a.id === id);
+    renderer.inReplay(index, () => {
+      for (const e of events) {
+        switch (e.type) {
+          case 'shoot':
+          case 'swing': {
+            const own = e.id === viewer.id;
+            if (own) {
+              renderer.views[index].swing = 1;
+              audio.play('use:' + e.weapon, { by: e.id });
+            }
+            if (e.type === 'shoot') renderer.muzzle(actor(e.id), e.weapon, own ? index : -1);
+            else if (e.weapon === 'hammer') renderer.hammerWave(actor(e.id), e);
+            break;
+          }
+          case 'hurt': renderer.burst(e.at, 0xc81e1e, 6, 2, 0.1); break;
+          case 'death': renderer.burst(e.at, 0xc81e1e, 16, 3, 0.14); break;
+          case 'impact': renderer.impact(e.pos, e.weapon); break;
+          case 'explosion': renderer.explosion(e.pos, e.radius); break;
+          case 'trail': renderer.trail(e.from, e.to, e.id); break;
+          case 'smash': renderer.smashFlash(e.pos, GC.WEAPONS.hammer.smash, e.cells); break;
+          case 'break': renderer.burst({ x: e.x + 0.5, y: e.y + 0.5, z: e.z + 0.5 }, BLOCK_COLORS[e.block], 8, 2.5, 0.13); break;
+        }
+      }
+    });
+  }
+
+  /** Move each player's killcam on, switching their view into and out of it. */
+  function runKillcams(dt) {
+    locals.forEach((l, i) => {
+      if (state === 'menu') l.killcam.stop();
+      const was = l.replay;
+      const now = l.replay = l.killcam.update(dt, game);
+      if (was && (!now || now.view !== was.view)) renderer.endReplay(i);
+      if (!now) return;
+      if (!was || now.view !== was.view) renderer.startReplay(i, now.view);
+      handleReplayEvents(i, now);
+    });
+  }
+
   function finish(winner) {
     state = 'over';
     const teams = new Set(locals.map((l) => l.actor.team));
@@ -451,6 +502,8 @@
       if (!l.controls) continue;
       const { pause: wantsPause } = l.controls.poll(dt, l.actor, sens, friction);
       const s = l.controls.state;
+      if (s && s.a && !l.heldA && l.killcam.active) l.killcam.stop();
+      l.heldA = !!(s && s.a);
       // Prompts follow whatever this player touched last.
       if (s && (s.a || s.b || s.x || s.y || s.lt || s.rt || s.lb || s.rb || Math.hypot(s.lx, s.ly) > 0.5 || Math.hypot(s.rx, s.ry) > 0.5)) l.hud.pad = true;
       if (wantsPause) { pause(); return; }
@@ -476,6 +529,7 @@
           for (const hint of GC.loop.apply(game, l.actor, cmd) || []) l.hud.message(hint, null);
         }
         GC.loop.step(game, STEP);
+        recording.record(game);
         handleEvents();
         handleFootsteps();
         acc -= STEP;
@@ -487,6 +541,7 @@
     }
     devConsole.tick(dt);
     audio.tick(game, locals.map((l) => l.actor), running());
+    runKillcams(running() ? dt * (GC.loop.live ? 1 : timeScale) : 0);
     if (state === 'menu') {
       // Slow fly-over behind the menu.
       const t = now / 14000;
@@ -496,8 +551,8 @@
       return;
     }
     const step = running() ? dt : 0;
-    renderer.render(step, locals.map((l) => l.actor));
-    locals.forEach((l, i) => l.hud.update(step, l.actor, renderer.views[i].camera, !!l.controls && l.controls.scores()));
+    renderer.render(step, locals.map((l) => (l.replay ? l.replay.viewer : l.actor)));
+    locals.forEach((l, i) => l.hud.update(step, l.actor, renderer.views[i].camera, !!l.controls && l.controls.scores(), l.replay));
     if (locals.length === 3) {
       const html = locals[0].hud.scoreboard(), o = $('overview');
       if (o.dataset.shown !== html) o.innerHTML = o.dataset.shown = html;
