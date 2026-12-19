@@ -1,0 +1,271 @@
+<meta charset="utf-8">
+<title>Guncraft Brick Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* one column of findings; each chart is one question */
+:root{--bg:#f3f4f6;--panel:#ffffff;--ink:#181b22;--muted:#5b6270;--line:#dde0e6;--lay:#c4512d;--smash:#2a6fdb;--bad:#a3243b;--head:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121419;--panel:#1b1e25;--ink:#e9ebf0;--muted:#9aa1af;--line:#2f333d;--lay:#d8643c;--smash:#3f86e8;--bad:#f0718a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121419;--panel:#1b1e25;--ink:#e9ebf0;--muted:#9aa1af;--line:#2f333d;--lay:#d8643c;--smash:#3f86e8;--bad:#f0718a;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 60px}
+main{max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:36px}
+h1,h2,h3{font-family:var(--head);line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:30px}h2{font-size:21px}h3{font-size:15px}
+p{margin:0;max-width:68ch}
+section{display:flex;flex-direction:column;gap:12px;min-width:0}
+.muted{color:var(--muted)}
+.course{height:14px;background:repeating-linear-gradient(90deg,var(--lay) 0 38px,transparent 38px 41px);border-radius:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.tile b{display:block;font:700 28px/1.15 var(--head)}
+.tile span{color:var(--muted);font-size:13px}
+ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;max-width:70ch}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;height:auto;font:12px var(--body);min-width:560px}
+svg text{fill:var(--ink)}svg .m{fill:var(--muted)}svg .grid{stroke:var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:currentColor}
+.ring{background:transparent;border:2px solid currentColor;width:6px;height:6px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{cursor:pointer;color:var(--muted);font-weight:600}
+th button{all:unset;cursor:pointer}th button:focus-visible{outline:2px solid var(--smash)}
+.sliders{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:13px}
+.sliders label{display:flex;align-items:center;gap:8px}
+.index{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
+.index a{color:var(--smash)}
+#variants{display:flex;flex-direction:column;gap:10px}
+#variants h3.group{font-size:17px;margin-top:14px}
+.card{display:flex;flex-direction:column;gap:8px;scroll-margin-top:12px}
+.card header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+dl{margin:0;display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px}
+dt{font-weight:600;font-size:13px;color:var(--muted)}dd{margin:0;max-width:68ch}
+@media (max-width:520px){dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:8px}}
+.tag{font-weight:600;font-size:12px;color:var(--lay)}
+.nums{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:4px;font-size:12px;max-width:260px;z-index:20}
+</style>
+<main>
+<header style="display:flex;flex-direction:column;gap:12px">
+  <div class="course" aria-hidden="true"></div>
+  <h1>Build Stamp building with Bunker the bomb</h1>
+  <p>Players would lay about <b id="x-lay"></b> times as many bricks and smash <b id="x-smash"></b> times as many blocks on purpose, with plants and detonations holding up. This is what simulated bots did. It does not show that people will enjoy it, so playtest it.</p>
+</header>
+
+<div class="tiles" id="tiles"></div>
+
+<section>
+  <h2>What I'd do, in order</h2>
+  <ol>
+    <li><b>Stamp building and Bunker the bomb.</b> One click lays a wall from a meter that refills and survives death. Planting hands attackers blocks to wall in the cube. Roughly 280 lines.</li>
+    <li><b>Then consider giving the walls something permanent to be.</b> Breakable base walls with repair (the Castle siege mix) add lasting structures, though they lay fewer bricks than Stamp + Bunker. Stamp building and forts have not been simulated together.</li>
+    <li><b>Make placed blocks actual brick.</b> Brick already exists in the game, but players can only place dirt, stone and planks. This is a look and feel change and was not simulated.</li>
+    <li><b>Leave out Foundation plant.</b> Gating the plant behind a brick ring was the boldest idea and it cost plants.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Every variation, explained</h2>
+  <p class="muted">Guncraft is a 5 against 5 game: carry the Golden Cube to the enemy's pad, plant it, and keep it from being defused until it detonates. Each entry gives the rule, what the bots did with it and what happened. "Blocks" and "bricks" mean anything a player places. Numbers are for 8-minute matches where everyone uses the mechanic.</p>
+  <nav class="index" id="index" aria-label="Jump to a variation"></nav>
+  <div id="variants"></div>
+</section>
+
+<section>
+  <h2>Where each idea lands</h2>
+  <p class="muted">Up and to the right means more laying and more smashing. A red ring marks ideas where detonations fell by a quarter or more.</p>
+  <div class="panel scroll" id="scatter"></div>
+</section>
+
+<section>
+  <h2>Bricks laid per minute</h2>
+  <p class="muted">All ten players combined. Today's rules give <span class="b-lay"></span>.</p>
+  <div class="legend"><span style="color:var(--lay)"><i class="dot"></i>Everyone uses the mechanic</span><span style="color:var(--lay)"><i class="dot ring"></i>Only 35% of players bother</span><span>Dashed line: before</span></div>
+  <div class="panel scroll" id="laid"></div>
+</section>
+
+<section>
+  <h2>Blocks smashed on purpose per minute</h2>
+  <p class="muted">Digging and aimed shots. Stray rocket damage is excluded. Today's rules give <span class="b-smash"></span> with the same competent bots.</p>
+  <div class="legend"><span style="color:var(--smash)"><i class="dot"></i>Everyone</span><span style="color:var(--smash)"><i class="dot ring"></i>35%</span><span>Dashed line: before</span></div>
+  <div class="panel scroll" id="smashed"></div>
+</section>
+
+<section>
+  <h2>Does the match still work?</h2>
+  <p class="muted">Detonations per 8-minute match, with 95% intervals. Falling well below the dashed line means the building is getting in the way of the cube.</p>
+  <div class="panel scroll" id="health"></div>
+</section>
+
+<section>
+  <h2>Reviewer scores before and after simulation</h2>
+  <p class="muted">Five AI reviewers scored each idea from its description, then again after seeing the results. The three follow-up mixes were invented after the first round, so they only have an "after" score.</p>
+  <div class="legend"><span><i class="dot ring"></i>Before simulation</span><span style="color:var(--lay)"><i class="dot"></i>After</span></div>
+  <div class="panel scroll" id="review"></div>
+</section>
+
+<section>
+  <h2>Simulation score, and every number</h2>
+  <p class="muted">The simulation score is out of 10: laying (full marks at 80 bricks a minute), smashing (full at 60) and match health (plants and detonations compared with before). I picked those targets after seeing the data, so move the weights to match what you care about. Click a heading to sort.</p>
+  <div class="sliders">
+    <label for="w-lay">Laying <input type="range" id="w-lay" min="0" max="10" value="5"><output id="o-lay"></output></label>
+    <label for="w-smash">Smashing <input type="range" id="w-smash" min="0" max="10" value="3"><output id="o-smash"></output></label>
+    <label for="w-health">Match health <input type="range" id="w-health" min="0" max="10" value="2"><output id="o-health"></output></label>
+  </div>
+  <div class="panel scroll"><table id="table"></table></div>
+</section>
+
+<section>
+  <h2>How this was measured, and what it can't tell you</h2>
+  <p><b>Correction.</b> An earlier version overstated Breakable forts, Castle siege and Mason update. Simulated bots were bricking up their own doorways and digging them out again. All three have been rerun. Their "after" reviewer scores were given on the old, inflated numbers.</p>
+  <p>Each variant played 64 bot matches of 8 minutes on the same random seeds, 5 against 5 at mixed difficulty. The 35% pass played about 41 matches each. "Before" is today's rules with smarter bots that take cover and break enemy cover, so that gains come from the new rule and not from better AI. Stock bots lay <span class="b-stock-lay"></span> bricks and smash <span class="b-stock-smash"></span> blocks a minute.</p>
+  <p>Bots do what I wrote them to do. A different bot script would give different numbers, especially for ideas that rely on judgement, such as Structural collapse, Mortar loads and Squad orders. A low number there may mean a weak bot. Fun, readability and the "your wall saved you" feeling were not measured at all.</p>
+  <p>Some rules were simplified: masts are 6 blocks high instead of 8, there are two mast sockets, feedback callouts are left out, and Stamp building stamps walls only. Counting bricks favours one-click shapes, because one click can lay six. Stamped walls also break in one hit, which flatters the smashing count.</p>
+  <p>One soft spot in the winner: when only 35% of players bothered, Stamp + Bunker had 1.2 detonations a match against 1.5 before. That gap is within the noise, but watch it in playtests.</p>
+  <p>The reviewers are copies of one model reading the same data. Treat their agreement as one opinion.</p>
+</section>
+</main>
+<div id="tip" hidden></div>
+
+<script>
+const P = /*DATA*/null;
+const D = P.data, B = P.base;
+const $ = (s) => document.querySelector(s);
+const f1 = (v) => v == null ? '–' : v.toFixed(1);
+const byId = Object.fromEntries(D.map((d) => [d.id, d]));
+const hurt = (d) => d.full.scores <= B.scores * 0.75;
+
+const top1 = byId.stamp_bunker;
+$('#x-lay').textContent = Math.round(top1.full.laid / B.laid);
+$('#x-smash').textContent = (top1.full.smashed / B.smashed).toFixed(1);
+document.querySelectorAll('.b-lay').forEach((e) => e.textContent = f1(B.laid));
+document.querySelectorAll('.b-smash').forEach((e) => e.textContent = f1(B.smashed));
+$('.b-stock-lay').textContent = f1(P.stock.laid);
+$('.b-stock-smash').textContent = f1(P.stock.smashed);
+$('#tiles').innerHTML = [
+  ['Bricks laid per minute', f1(B.laid), f1(top1.full.laid)],
+  ['Smashed on purpose per minute', f1(B.smashed), f1(top1.full.smashed)],
+  ['Lives that laid a brick', Math.round(B.builders) + '%', Math.round(top1.full.builders) + '%'],
+  ['Detonations per match', f1(B.scores), f1(top1.full.scores)],
+].map(([k, a, b]) => `<div class="panel tile"><span>${k}</span><b>${a} → ${b}</b><span>before → Stamp + Bunker</span></div>`).join('');
+
+const tip = $('#tip');
+document.addEventListener('pointermove', (e) => {
+  const t = e.target.closest('[data-tip]');
+  tip.hidden = !t;
+  if (!t) return;
+  tip.textContent = t.dataset.tip;
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - 270) + 'px';
+  tip.style.top = (e.clientY + 14) + 'px';
+});
+
+const W = 860, LEFT = 180, ROW = 24;
+const svg = (h, body, label) => `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${label}">${body}</svg>`;
+const axis = (x, max, step, h) => {
+  let s = '';
+  for (let v = 0; v <= max; v += step) s += `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="18" y2="${h}"/><text class="m" x="${x(v)}" y="12" text-anchor="middle">${v}</text>`;
+  return s;
+};
+const dashed = (x, v, h) => `<line x1="${x(v)}" x2="${x(v)}" y1="18" y2="${h}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+
+/** Rows of: ring (low), filled dot (high), optional interval whisker. */
+function dots(el, rows, { max, step, ref, color, label }) {
+  const h = 24 + rows.length * ROW;
+  const x = (v) => LEFT + (v / max) * (W - LEFT - 56);
+  let s = axis(x, max, step, h) + (ref != null ? dashed(x, ref, h) : '');
+  rows.forEach((r, i) => {
+    const y = 34 + i * ROW;
+    s += `<g data-tip="${r.tip}"><rect x="0" y="${y - ROW / 2}" width="${W}" height="${ROW}" fill="transparent"/>`;
+    s += `<text x="${LEFT - 10}" y="${y + 4}" text-anchor="end">${r.name}</text>`;
+    if (r.low != null && r.high != null) s += `<line x1="${x(r.low)}" x2="${x(r.high)}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="3"/>`;
+    if (r.ci) s += `<line x1="${x(Math.max(0, r.high - r.ci))}" x2="${x(r.high + r.ci)}" y1="${y}" y2="${y}" stroke="${r.color || color}" stroke-width="2"/>`;
+    if (r.low != null) s += `<circle cx="${x(r.low)}" cy="${y}" r="4.5" fill="var(--panel)" stroke="${r.lowColor || color}" stroke-width="2"/>`;
+    if (r.high != null) s += `<circle cx="${x(r.high)}" cy="${y}" r="5.5" fill="${r.color || color}" stroke="var(--panel)" stroke-width="2"/>`;
+    s += `<text class="m" x="${W - 4}" y="${y + 4}" text-anchor="end">${f1(r.high)}</text></g>`;
+  });
+  $(el).innerHTML = svg(h, s, label);
+}
+
+const sortBy = (f) => D.slice().sort((a, b) => f(b) - f(a));
+dots('#laid', sortBy((d) => d.full.laid).map((d) => ({ name: d.name, high: d.full.laid, low: d.low && d.low.laid,
+  tip: `${d.name}: ${f1(d.full.laid)} a minute if everyone uses it, ${f1(d.low && d.low.laid)} at 35%` })),
+  { max: 110, step: 20, ref: B.laid, color: 'var(--lay)', label: 'Bricks laid per minute by idea' });
+dots('#smashed', sortBy((d) => d.full.smashed).map((d) => ({ name: d.name, high: d.full.smashed, low: d.low && d.low.smashed,
+  tip: `${d.name}: ${f1(d.full.smashed)} a minute if everyone uses it, ${f1(d.low && d.low.smashed)} at 35%` })),
+  { max: 70, step: 10, ref: B.smashed, color: 'var(--smash)', label: 'Blocks smashed on purpose per minute by idea' });
+dots('#health', sortBy((d) => d.full.scores).map((d) => ({ name: d.name, high: d.full.scores, ci: d.full.scoresCi, color: hurt(d) ? 'var(--bad)' : 'var(--smash)',
+  tip: `${d.name}: ${d.full.scores.toFixed(2)} ± ${d.full.scoresCi} detonations, ${d.full.plants.toFixed(2)} plants per match` })),
+  { max: 2.5, step: 0.5, ref: B.scores, color: 'var(--smash)', label: 'Detonations per match by idea' });
+dots('#review', sortBy((d) => d.after ?? d.before ?? 0).map((d) => ({ name: d.name, high: d.after, low: d.before, lowColor: 'var(--muted)',
+  tip: `${d.name}: before ${d.beforeAll ? d.beforeAll.join(', ') : 'not scored'}; after ${d.afterAll ? d.afterAll.join(', ') : 'not scored'}` })),
+  { max: 10, step: 2, color: 'var(--lay)', label: 'Reviewer score before and after simulation' });
+
+(function scatter() {
+  const H = 470, l = 44, b = 40;
+  const x = (v) => l + (v / 110) * (W - l - 20), y = (v) => H - b - (v / 65) * (H - b - 14);
+  let s = '';
+  for (let v = 0; v <= 100; v += 20) s += `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="14" y2="${H - b}"/><text class="m" x="${x(v)}" y="${H - b + 16}" text-anchor="middle">${v}</text>`;
+  for (let v = 0; v <= 60; v += 10) s += `<line class="grid" x1="${l}" x2="${W - 20}" y1="${y(v)}" y2="${y(v)}"/><text class="m" x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  s += `<text class="m" x="${(l + W) / 2}" y="${H - 6}" text-anchor="middle">Bricks laid per minute</text><text class="m" transform="translate(11 ${H / 2}) rotate(-90)" text-anchor="middle">Smashed on purpose per minute</text>`;
+  const pts = D.map((d) => ({ name: d.name, a: d.full.laid, s: d.full.smashed, d }));
+  pts.unshift({ name: 'Before', a: B.laid, s: B.smashed, before: true });
+  const taken = pts.map((p) => ({ x0: x(p.a) - 6, x1: x(p.a) + 6, y0: y(p.s) - 6, y1: y(p.s) + 6 }));
+  const clash = (r) => r.x0 < l || r.x1 > W - 4 || r.y0 < 0 || r.y1 > H - b || taken.some((t) => r.x0 < t.x1 && r.x1 > t.x0 && r.y0 < t.y1 && r.y1 > t.y0);
+  for (const p of pts) {
+    const cx = x(p.a), cy = y(p.s), best = p.d && (p.d.id === 'stamp_bunker');
+    const tipText = p.before ? `Before: ${f1(p.a)} laid, ${f1(p.s)} smashed` : `${p.name}: ${f1(p.a)} laid, ${f1(p.s)} smashed, ${p.d.full.scores.toFixed(2)} detonations`;
+    s += `<circle data-tip="${tipText}" cx="${cx}" cy="${cy}" r="${best ? 9 : 6}" fill="${p.before ? 'var(--ink)' : 'var(--lay)'}" stroke="${p.d && hurt(p.d) ? 'var(--bad)' : 'var(--panel)'}" stroke-width="${p.d && hurt(p.d) ? 3.5 : 2}"/>`;
+    // Place each label where it does not collide; unplaced ones stay in the tooltip and table.
+    const w = p.name.length * 6.4;
+    for (const [dx, dy, anchor] of [[10, 4, 'start'], [-10, 4, 'end'], [0, -11, 'middle'], [0, 19, 'middle'], [8, -9, 'start'], [8, 17, 'start'], [-8, -9, 'end'], [-8, 17, 'end'], [0, -24, 'middle'], [0, 32, 'middle']]) {
+      const x0 = cx + dx - (anchor === 'end' ? w : anchor === 'middle' ? w / 2 : 0);
+      const r = { x0, x1: x0 + w, y0: cy + dy - 10, y1: cy + dy + 2 };
+      if (clash(r)) continue;
+      taken.push(r);
+      s += `<text x="${cx + dx}" y="${cy + dy}" text-anchor="${anchor}"${best ? ' font-weight="600"' : ''}>${p.name}</text>`;
+      break;
+    }
+  }
+  $('#scatter').innerHTML = svg(H, s, 'Bricks laid against blocks smashed for every idea');
+})();
+
+const COLS = [
+  ['name', 'Idea'], ['sim', 'Sim score'], ['before', 'Review before'], ['after', 'Review after'], ['laid', 'Laid/min'],
+  ['smashed', 'Smashed/min'], ['builders', 'Lives that built'], ['plants', 'Plants'], ['scores', 'Detonations'], ['takes', 'Cube pickups'],
+];
+let sortKey = 'sim';
+function table() {
+  const w = ['lay', 'smash', 'health'].map((k) => +$('#w-' + k).value);
+  ['lay', 'smash', 'health'].forEach((k, i) => $('#o-' + k).textContent = w[i]);
+  const sim = (m) => {
+    const health = (Math.min(1, m.plants / B.plants) + Math.min(1, m.scores / B.scores)) / 2;
+    const total = w[0] + w[1] + w[2] || 1;
+    return 10 * (w[0] * Math.min(1, m.laid / 80) + w[1] * Math.min(1, m.smashed / 60) + w[2] * health) / total;
+  };
+  const rows = D.map((d) => ({ name: d.name, sim: sim(d.full), before: d.before, after: d.after, ...pick(d.full) }));
+  rows.push({ name: 'Before (today\'s rules)', sim: sim(B), before: null, after: null, ...pick(B) });
+  rows.sort((a, b) => sortKey === 'name' ? a.name.localeCompare(b.name) : (b[sortKey] ?? -1) - (a[sortKey] ?? -1));
+  $('#table').innerHTML = `<thead><tr>${COLS.map(([k, t]) => `<th aria-sort="${k === sortKey ? 'descending' : 'none'}"><button data-k="${k}">${t}${k === sortKey ? ' ↓' : ''}</button></th>`).join('')}</tr></thead><tbody>` +
+    rows.map((r) => `<tr>${COLS.map(([k]) => `<td>${k === 'name' ? r.name : k === 'builders' ? Math.round(r[k]) + '%' : k === 'plants' || k === 'scores' ? r[k].toFixed(2) : f1(r[k])}</td>`).join('')}</tr>`).join('') + '</tbody>';
+}
+function pick(m) { return { laid: m.laid, smashed: m.smashed, builders: m.builders, plants: m.plants, scores: m.scores, takes: m.takes }; }
+$('#table').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { sortKey = b.dataset.k; table(); } });
+document.querySelectorAll('.sliders input').forEach((i) => i.addEventListener('input', table));
+table();
+
+const GROUPS = [
+  ['Starting points', ['stock', 'base']],
+  ['The 13 ideas from the brainstorm', ['economy', 'stamp', 'mortar', 'batter', 'spall', 'collapse', 'forts', 'bunker', 'crater', 'seams', 'claims', 'miasma', 'squad']],
+  ['Three bolder bricklaying ideas', ['foundation', 'rest', 'highground']],
+  ['Combinations', ['eco_bunker', 'mason', 'mason_lite', 'castle', 'stamp_bunker']],
+];
+const entry = (id) => byId[id] || { name: id === 'stock' ? 'Today\'s game' : 'Before', about: P.about[id], full: id === 'stock' ? P.stock : B };
+$('#index').innerHTML = GROUPS.flatMap(([, ids]) => ids).map((id) => `<a href="#v-${id}">${entry(id).name}</a>`).join('');
+$('#variants').innerHTML = GROUPS.map(([title, ids]) => `<h3 class="group">${title}</h3>` + ids.map((id) => {
+  const d = entry(id), m = d.full, [rule, bots, result] = d.about;
+  return `<article class="panel card" id="v-${id}"><header><h3>${d.name}</h3>${d.verdict ? `<span class="tag">${d.verdict[0]}</span>` : ''}</header>
+    <dl><dt>The rule</dt><dd>${rule}</dd><dt>What bots did</dt><dd>${bots}</dd><dt>What happened</dt><dd>${result}</dd></dl>
+    <p class="nums">${f1(m.laid)} bricks laid/min · ${f1(m.smashed)} smashed/min · ${f1(m.plants)} plants · ${f1(m.scores)} detonations</p></article>`;
+}).join('')).join('');
+</script>

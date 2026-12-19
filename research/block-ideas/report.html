@@ -1,0 +1,271 @@
+<meta charset="utf-8">
+<title>Guncraft Brick Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* one column of findings; each chart is one question */
+:root{--bg:#f3f4f6;--panel:#ffffff;--ink:#181b22;--muted:#5b6270;--line:#dde0e6;--lay:#c4512d;--smash:#2a6fdb;--bad:#a3243b;--head:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121419;--panel:#1b1e25;--ink:#e9ebf0;--muted:#9aa1af;--line:#2f333d;--lay:#d8643c;--smash:#3f86e8;--bad:#f0718a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121419;--panel:#1b1e25;--ink:#e9ebf0;--muted:#9aa1af;--line:#2f333d;--lay:#d8643c;--smash:#3f86e8;--bad:#f0718a;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 60px}
+main{max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:36px}
+h1,h2,h3{font-family:var(--head);line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:30px}h2{font-size:21px}h3{font-size:15px}
+p{margin:0;max-width:68ch}
+section{display:flex;flex-direction:column;gap:12px;min-width:0}
+.muted{color:var(--muted)}
+.course{height:14px;background:repeating-linear-gradient(90deg,var(--lay) 0 38px,transparent 38px 41px);border-radius:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.tile b{display:block;font:700 28px/1.15 var(--head)}
+.tile span{color:var(--muted);font-size:13px}
+ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;max-width:70ch}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;height:auto;font:12px var(--body);min-width:560px}
+svg text{fill:var(--ink)}svg .m{fill:var(--muted)}svg .grid{stroke:var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:currentColor}
+.ring{background:transparent;border:2px solid currentColor;width:6px;height:6px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{cursor:pointer;color:var(--muted);font-weight:600}
+th button{all:unset;cursor:pointer}th button:focus-visible{outline:2px solid var(--smash)}
+.sliders{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:13px}
+.sliders label{display:flex;align-items:center;gap:8px}
+.index{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
+.index a{color:var(--smash)}
+#variants{display:flex;flex-direction:column;gap:10px}
+#variants h3.group{font-size:17px;margin-top:14px}
+.card{display:flex;flex-direction:column;gap:8px;scroll-margin-top:12px}
+.card header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+dl{margin:0;display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px}
+dt{font-weight:600;font-size:13px;color:var(--muted)}dd{margin:0;max-width:68ch}
+@media (max-width:520px){dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:8px}}
+.tag{font-weight:600;font-size:12px;color:var(--lay)}
+.nums{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:4px;font-size:12px;max-width:260px;z-index:20}
+</style>
+<main>
+<header style="display:flex;flex-direction:column;gap:12px">
+  <div class="course" aria-hidden="true"></div>
+  <h1>Build Stamp building with Bunker the bomb</h1>
+  <p>Players would lay about <b id="x-lay"></b> times as many bricks and smash <b id="x-smash"></b> times as many blocks on purpose, with plants and detonations holding up. This is what simulated bots did. It does not show that people will enjoy it, so playtest it.</p>
+</header>
+
+<div class="tiles" id="tiles"></div>
+
+<section>
+  <h2>What I'd do, in order</h2>
+  <ol>
+    <li><b>Stamp building and Bunker the bomb.</b> One click lays a wall from a meter that refills and survives death. Planting hands attackers blocks to wall in the cube. Roughly 280 lines.</li>
+    <li><b>Then consider giving the walls something permanent to be.</b> Breakable base walls with repair (the Castle siege mix) add lasting structures, though they lay fewer bricks than Stamp + Bunker. Stamp building and forts have not been simulated together.</li>
+    <li><b>Make placed blocks actual brick.</b> Brick already exists in the game, but players can only place dirt, stone and planks. This is a look and feel change and was not simulated.</li>
+    <li><b>Leave out Foundation plant.</b> Gating the plant behind a brick ring was the boldest idea and it cost plants.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Every variation, explained</h2>
+  <p class="muted">Guncraft is a 5 against 5 game: carry the Golden Cube to the enemy's pad, plant it, and keep it from being defused until it detonates. Each entry gives the rule, what the bots did with it and what happened. "Blocks" and "bricks" mean anything a player places. Numbers are for 8-minute matches where everyone uses the mechanic.</p>
+  <nav class="index" id="index" aria-label="Jump to a variation"></nav>
+  <div id="variants"></div>
+</section>
+
+<section>
+  <h2>Where each idea lands</h2>
+  <p class="muted">Up and to the right means more laying and more smashing. A red ring marks ideas where detonations fell by a quarter or more.</p>
+  <div class="panel scroll" id="scatter"></div>
+</section>
+
+<section>
+  <h2>Bricks laid per minute</h2>
+  <p class="muted">All ten players combined. Today's rules give <span class="b-lay"></span>.</p>
+  <div class="legend"><span style="color:var(--lay)"><i class="dot"></i>Everyone uses the mechanic</span><span style="color:var(--lay)"><i class="dot ring"></i>Only 35% of players bother</span><span>Dashed line: before</span></div>
+  <div class="panel scroll" id="laid"></div>
+</section>
+
+<section>
+  <h2>Blocks smashed on purpose per minute</h2>
+  <p class="muted">Digging and aimed shots. Stray rocket damage is excluded. Today's rules give <span class="b-smash"></span> with the same competent bots.</p>
+  <div class="legend"><span style="color:var(--smash)"><i class="dot"></i>Everyone</span><span style="color:var(--smash)"><i class="dot ring"></i>35%</span><span>Dashed line: before</span></div>
+  <div class="panel scroll" id="smashed"></div>
+</section>
+
+<section>
+  <h2>Does the match still work?</h2>
+  <p class="muted">Detonations per 8-minute match, with 95% intervals. Falling well below the dashed line means the building is getting in the way of the cube.</p>
+  <div class="panel scroll" id="health"></div>
+</section>
+
+<section>
+  <h2>Reviewer scores before and after simulation</h2>
+  <p class="muted">Five AI reviewers scored each idea from its description, then again after seeing the results. The three follow-up mixes were invented after the first round, so they only have an "after" score.</p>
+  <div class="legend"><span><i class="dot ring"></i>Before simulation</span><span style="color:var(--lay)"><i class="dot"></i>After</span></div>
+  <div class="panel scroll" id="review"></div>
+</section>
+
+<section>
+  <h2>Simulation score, and every number</h2>
+  <p class="muted">The simulation score is out of 10: laying (full marks at 80 bricks a minute), smashing (full at 60) and match health (plants and detonations compared with before). I picked those targets after seeing the data, so move the weights to match what you care about. Click a heading to sort.</p>
+  <div class="sliders">
+    <label for="w-lay">Laying <input type="range" id="w-lay" min="0" max="10" value="5"><output id="o-lay"></output></label>
+    <label for="w-smash">Smashing <input type="range" id="w-smash" min="0" max="10" value="3"><output id="o-smash"></output></label>
+    <label for="w-health">Match health <input type="range" id="w-health" min="0" max="10" value="2"><output id="o-health"></output></label>
+  </div>
+  <div class="panel scroll"><table id="table"></table></div>
+</section>
+
+<section>
+  <h2>How this was measured, and what it can't tell you</h2>
+  <p><b>Correction.</b> An earlier version overstated Breakable forts, Castle siege and Mason update. Simulated bots were bricking up their own doorways and digging them out again. All three have been rerun. Their "after" reviewer scores were given on the old, inflated numbers.</p>
+  <p>Each variant played 64 bot matches of 8 minutes on the same random seeds, 5 against 5 at mixed difficulty. The 35% pass played about 41 matches each. "Before" is today's rules with smarter bots that take cover and break enemy cover, so that gains come from the new rule and not from better AI. Stock bots lay <span class="b-stock-lay"></span> bricks and smash <span class="b-stock-smash"></span> blocks a minute.</p>
+  <p>Bots do what I wrote them to do. A different bot script would give different numbers, especially for ideas that rely on judgement, such as Structural collapse, Mortar loads and Squad orders. A low number there may mean a weak bot. Fun, readability and the "your wall saved you" feeling were not measured at all.</p>
+  <p>Some rules were simplified: masts are 6 blocks high instead of 8, there are two mast sockets, feedback callouts are left out, and Stamp building stamps walls only. Counting bricks favours one-click shapes, because one click can lay six. Stamped walls also break in one hit, which flatters the smashing count.</p>
+  <p>One soft spot in the winner: when only 35% of players bothered, Stamp + Bunker had 1.2 detonations a match against 1.5 before. That gap is within the noise, but watch it in playtests.</p>
+  <p>The reviewers are copies of one model reading the same data. Treat their agreement as one opinion.</p>
+</section>
+</main>
+<div id="tip" hidden></div>
+
+<script>
+const P = {"data":[{"id":"economy","name":"Block economy","group":"original","what":"Spawn with 16, keep half on death, mining pays triple, blocks convert to ammo, one-action wall.","verdict":["Build","Fixes block supply for little code. Barely changes smashing."],"about":["You spawn with 16 blocks and keep half of what you were carrying when you die. Digging a block pays three, rocket damage pays some back, 12 blocks can be traded for ammo, and one action raises a small wall.","Raise a 3-wide, 2-high wall when shot from range. Trade blocks for ammo when nearly out.","Fixing supply alone gets people building. Smashing barely moves and the cube game is unaffected."],"full":{"n":64,"laid":48.19,"laidCi":2.74,"smashed":16.4,"smashedCi":2.44,"tactic":11.62,"tacticCi":2.16,"incidental":9.93,"incidentalCi":4.73,"builders":38.57,"buildersCi":1.95,"empty":0.61,"emptyCi":0.21,"stopped":10.13,"stoppedCi":0.92,"takes":30.03,"takesCi":1.61,"plants":3.67,"plantsCi":0.4,"scores":1.5,"scoresCi":0.27,"deaths":15.14,"deathsCi":0.5},"low":{"n":41,"laid":26.71,"laidCi":2.46,"smashed":10.12,"smashedCi":2.22,"tactic":4.84,"tacticCi":1.98,"incidental":24.62,"incidentalCi":14.88,"builders":22.93,"buildersCi":1.43,"empty":0.29,"emptyCi":0.13,"stopped":8.2,"stoppedCi":1.06,"takes":31,"takesCi":2.02,"plants":3.05,"plantsCi":0.42,"scores":1.32,"scoresCi":0.36,"deaths":14.94,"deathsCi":0.6},"before":8,"after":7.2,"beforeAll":[8,8,8,8,8],"afterAll":[8,7,7,7,7]},{"id":"stamp","name":"Stamp building","group":"original","what":"One gesture builds a wall from a meter that refills and survives death. Walls break easily and decay.","verdict":["Build","The biggest single change for brick laying. One click lays several bricks."],"about":["One click stamps a whole wall, paid from a block meter that refills by one a second and survives death (at least 24 on spawn). Stamped walls break very easily and disappear after 40 seconds.","Stamp a wall when shot, and wall in three sides while planting the cube.","The biggest gain from a single idea. Quick, disposable walls also give the other side plenty to smash."],"full":{"n":64,"laid":74.28,"laidCi":4.55,"smashed":35.79,"smashedCi":2.85,"tactic":24.78,"tacticCi":2.59,"incidental":15.8,"incidentalCi":7.25,"builders":50.8,"buildersCi":2.36,"empty":0,"emptyCi":0,"stopped":8.7,"stoppedCi":0.83,"takes":32.61,"takesCi":1.45,"plants":3.19,"plantsCi":0.38,"scores":1.27,"scoresCi":0.24,"deaths":15.03,"deathsCi":0.42},"low":{"n":41,"laid":33.78,"laidCi":2.96,"smashed":15.65,"smashedCi":1.78,"tactic":7.82,"tacticCi":1.52,"incidental":21.48,"incidentalCi":12.51,"builders":25.46,"buildersCi":1.72,"empty":0,"emptyCi":0,"stopped":4.4,"stoppedCi":0.59,"takes":30.02,"takesCi":2.2,"plants":3.66,"plantsCi":0.5,"scores":1.76,"scoresCi":0.35,"deaths":15.22,"deathsCi":0.48},"before":7.2,"after":7.6,"beforeAll":[7,7,7,8,7],"afterAll":[7,8,7,8,8]},{"id":"mortar","name":"Mortar loads","group":"original","what":"Ranged weapons can fire a wall where they point, paid with 6 blocks.","verdict":["Drop","With no block supply it almost never fires."],"about":["Guns can fire a wall at the spot you are aiming at, costing up to 6 blocks and a shot. Rocket damage pays blocks back, and fired walls last 15 seconds.","Wall off a cube carrier, or an enemy they are losing to, from 8 to 40 blocks away.","It almost never fired, because players still had no blocks. It might do better with a block supply."],"full":{"n":64,"laid":3.64,"laidCi":0.78,"smashed":17.01,"smashedCi":3.01,"tactic":11.87,"tacticCi":2.69,"incidental":22.73,"incidentalCi":9.81,"builders":5,"buildersCi":0.78,"empty":83.44,"emptyCi":1.33,"stopped":1.23,"stoppedCi":0.28,"takes":31.28,"takesCi":1.72,"plants":3.41,"plantsCi":0.38,"scores":1.58,"scoresCi":0.28,"deaths":16.04,"deathsCi":0.46},"low":{"n":41,"laid":1.67,"laidCi":0.65,"smashed":8.77,"smashedCi":1.71,"tactic":3.12,"tacticCi":1.1,"incidental":15.74,"incidentalCi":10.88,"builders":2.68,"buildersCi":0.65,"empty":85.76,"emptyCi":1.76,"stopped":0.73,"stoppedCi":0.26,"takes":32.39,"takesCi":2.27,"plants":3.12,"plantsCi":0.49,"scores":1.56,"scoresCi":0.33,"deaths":15.95,"deathsCi":0.58},"before":6.2,"after":3.2,"beforeAll":[6,7,6,6,6],"afterAll":[3,4,3,3,3]},{"id":"batter","name":"Batter up","group":"original","what":"Hit a freshly placed block to launch it at someone.","verdict":["Drop","Detonations fell by about two thirds."],"about":["Place a block and swat it at someone. It does 25 damage and stays where it lands. You spawn with 8 blocks.","Used only when out of gun ammo, against targets 5 to 20 blocks away.","Everyone gains a ranged attack from the start, and detonations fell by about two thirds."],"full":{"n":64,"laid":25.23,"laidCi":1.17,"smashed":28.04,"smashedCi":4.5,"tactic":20.43,"tacticCi":4.22,"incidental":15.93,"incidentalCi":8.3,"builders":90.79,"buildersCi":0.89,"empty":6.14,"emptyCi":0.46,"stopped":14.04,"stoppedCi":0.93,"takes":37.06,"takesCi":1.39,"plants":1.8,"plantsCi":0.28,"scores":0.56,"scoresCi":0.2,"deaths":14.72,"deathsCi":0.43},"low":{"n":41,"laid":13.58,"laidCi":1.33,"smashed":11.16,"smashedCi":1.54,"tactic":4.87,"tacticCi":1.42,"incidental":21.52,"incidentalCi":12.65,"builders":39.07,"buildersCi":1.61,"empty":2.94,"emptyCi":0.45,"stopped":7.25,"stoppedCi":1.05,"takes":32.02,"takesCi":2.32,"plants":3.05,"plantsCi":0.41,"scores":1.37,"scoresCi":0.27,"deaths":15.13,"deathsCi":0.48},"before":3.2,"after":2.2,"beforeAll":[3,3,3,3,4],"afterAll":[2,3,2,2,2]},{"id":"spall","name":"Shootable cover","group":"original","what":"Any projectile chips blocks; breaking natural cover sprays shrapnel.","verdict":["Optional spice","Shooting cover works. The effect on building is small."],"about":["Every projectile chips blocks, not just rockets. Breaking natural cover sprays shrapnel into whoever is behind it.","Shoot through whatever an enemy is hiding behind with any gun.","More cover gets destroyed and the match stays healthy, but it adds little building."],"full":{"n":64,"laid":10.82,"laidCi":1.09,"smashed":25.87,"smashedCi":3.34,"tactic":20.92,"tacticCi":3.05,"incidental":44.45,"incidentalCi":9.96,"builders":18.66,"buildersCi":1.69,"empty":60.68,"emptyCi":1.46,"stopped":5.45,"stoppedCi":0.61,"takes":31.98,"takesCi":1.94,"plants":3.17,"plantsCi":0.4,"scores":1.52,"scoresCi":0.29,"deaths":15.85,"deathsCi":0.45},"low":{"n":41,"laid":6.21,"laidCi":1.03,"smashed":11.51,"smashedCi":1.51,"tactic":6.27,"tacticCi":1.22,"incidental":42.04,"incidentalCi":11.6,"builders":10.76,"buildersCi":1.26,"empty":62.95,"emptyCi":1.91,"stopped":2.67,"stoppedCi":0.55,"takes":30.29,"takesCi":2.15,"plants":3.37,"plantsCi":0.48,"scores":1.66,"scoresCi":0.41,"deaths":15.77,"deathsCi":0.58},"before":6.2,"after":4.4,"beforeAll":[6,6,7,7,5],"afterAll":[4,4,5,5,4]},{"id":"collapse","name":"Structural collapse","group":"original","what":"Unsupported blocks fall and crush. Six overhangs with single supports.","verdict":["Spectacle only","Bots rarely caught anyone underneath. Humans might bait it more."],"about":["Blocks with nothing holding them up fall and crush people. Six brick overhangs, each on a single post, are added to the map. Whoever causes a fall gets blocks and ammo.","Break the post when an enemy is under the overhang.","Bots rarely caught anyone, and building did not change much. People might set better traps."],"full":{"n":64,"laid":3.01,"laidCi":0.41,"smashed":15.36,"smashedCi":2.56,"tactic":11.02,"tacticCi":2.44,"incidental":40.11,"incidentalCi":9.96,"builders":5.93,"buildersCi":0.77,"empty":81.71,"emptyCi":1.37,"stopped":1.62,"stoppedCi":0.32,"takes":31,"takesCi":1.51,"plants":3.56,"plantsCi":0.42,"scores":1.78,"scoresCi":0.3,"deaths":16.34,"deathsCi":0.48},"low":{"n":41,"laid":1.95,"laidCi":0.49,"smashed":9.3,"smashedCi":1.68,"tactic":4.41,"tacticCi":1.43,"incidental":42.74,"incidentalCi":16.48,"builders":3.66,"buildersCi":0.63,"empty":84.89,"emptyCi":1.58,"stopped":1.25,"stoppedCi":0.64,"takes":31.32,"takesCi":2.2,"plants":3.29,"plantsCi":0.44,"scores":1.73,"scoresCi":0.34,"deaths":16.23,"deathsCi":0.55},"before":5.4,"after":3.2,"beforeAll":[6,5,5,6,5],"afterAll":[3,3,3,4,3]},{"id":"forts","name":"Breakable forts and depot","group":"original","what":"Base walls and gates can be broken and repaired. Your pad refills blocks.","verdict":["Only with Bunker","A moderate gain in building, but detonations halved on its own."],"about":["Base walls become breakable and repairable, with side doors only your team can pass. Standing on your own pad refills blocks, up to 48. A first rocket hit only cracks a wall.","Defenders patch holes; attackers dig their way into the enemy base.","More building and breaking, but detonations halved."],"full":{"n":64,"laid":36.17,"laidCi":2,"smashed":28.4,"smashedCi":4.7,"tactic":21.17,"tacticCi":4.51,"incidental":25.16,"incidentalCi":11.04,"builders":45.55,"buildersCi":2.08,"empty":3.4,"emptyCi":0.42,"stopped":10.87,"stoppedCi":1.17,"takes":33.08,"takesCi":1.42,"plants":3.66,"plantsCi":0.42,"scores":0.83,"scoresCi":0.24,"deaths":14.45,"deathsCi":0.33},"low":{"n":41,"laid":23.49,"laidCi":2.12,"smashed":13.48,"smashedCi":1.87,"tactic":6.73,"tacticCi":1.51,"incidental":17.55,"incidentalCi":10.31,"builders":24.53,"buildersCi":1.97,"empty":3.27,"emptyCi":0.51,"stopped":7.07,"stoppedCi":1.11,"takes":32.29,"takesCi":2.06,"plants":3.66,"plantsCi":0.5,"scores":1.22,"scoresCi":0.32,"deaths":15.3,"deathsCi":0.54},"before":7.2,"after":5.4,"beforeAll":[7,7,8,7,7],"afterAll":[5,5,6,5,6]},{"id":"bunker","name":"Bunker the bomb","group":"original","what":"Planting hands attackers 24 blocks; defusing needs line of sight.","verdict":["Build with supply","Healthy for the cube game, but alone it only matters after a plant."],"about":["When the cube is planted, each living attacker gets 24 blocks. Blocks laid next to the cube are extra tough, and defusers must be able to see the cube. They vanish afterwards.","Attackers box in the cube; defenders dig a hole to see it.","Healthy for the match, but it only matters after a plant, so overall building stays low."],"full":{"n":64,"laid":11.73,"laidCi":1.41,"smashed":18.01,"smashedCi":2.97,"tactic":12.47,"tacticCi":2.82,"incidental":21.99,"incidentalCi":10.29,"builders":11.72,"buildersCi":0.91,"empty":77.66,"emptyCi":1.46,"stopped":2,"stoppedCi":0.38,"takes":29.84,"takesCi":1.79,"plants":3.55,"plantsCi":0.43,"scores":1.91,"scoresCi":0.29,"deaths":16.15,"deathsCi":0.41},"low":{"n":41,"laid":7.52,"laidCi":1.43,"smashed":9.37,"smashedCi":1.82,"tactic":4.09,"tacticCi":1.48,"incidental":25.02,"incidentalCi":14.76,"builders":5.86,"buildersCi":0.89,"empty":79.21,"emptyCi":2.18,"stopped":1.52,"stoppedCi":0.37,"takes":31.54,"takesCi":2.31,"plants":3.49,"plantsCi":0.56,"scores":1.61,"scoresCi":0.36,"deaths":16.28,"deathsCi":0.59},"before":7.2,"after":6,"beforeAll":[7,8,7,6,8],"afterAll":[6,6,6,6,6]},{"id":"crater","name":"Crater and rebuild","group":"original","what":"Detonations blow open the base, followed by a 25 s rebuild window.","verdict":["Low priority","Modest gain that only happens after a detonation."],"about":["A detonation blows a crater in the losing base and takes nearby walls with it. For 25 seconds that team gets full blocks to rebuild and digs faster in the enemy base. Walls are breakable.","Some players rebuild, others go and break into the other base.","A modest gain that only happens a couple of times a match."],"full":{"n":64,"laid":18.1,"laidCi":2.43,"smashed":18.86,"smashedCi":3.18,"tactic":11.33,"tacticCi":2.95,"incidental":16.7,"incidentalCi":7.64,"builders":11.28,"buildersCi":1.14,"empty":71.39,"emptyCi":2.14,"stopped":3,"stoppedCi":0.52,"takes":28.52,"takesCi":1.86,"plants":3.22,"plantsCi":0.38,"scores":1.73,"scoresCi":0.28,"deaths":15.66,"deathsCi":0.41},"low":{"n":41,"laid":7.24,"laidCi":2.18,"smashed":9.69,"smashedCi":1.37,"tactic":3.29,"tacticCi":1.1,"incidental":27.28,"incidentalCi":16.18,"builders":6.25,"buildersCi":0.99,"empty":75.93,"emptyCi":2.79,"stopped":1.78,"stoppedCi":0.5,"takes":30.17,"takesCi":2.63,"plants":3.02,"plantsCi":0.46,"scores":1.49,"scoresCi":0.38,"deaths":15.4,"deathsCi":0.64},"before":4,"after":3.4,"beforeAll":[4,4,4,4,4],"afterAll":[4,3,4,3,3]},{"id":"seams","name":"Part seams","group":"original","what":"Mine glinting blocks for shards that buy the weapon part you want.","verdict":["Not for bricks","Lots of digging, almost no laying."],"about":["Glinting blocks are scattered across the middle of the map. Digging them earns shards that buy the weapon part you are missing.","Detour to mine a nearby seam when not fighting.","Plenty of digging and almost no building. Detonations dipped."],"full":{"n":64,"laid":1.94,"laidCi":0.25,"smashed":44.51,"smashedCi":3.15,"tactic":40.95,"tacticCi":3.07,"incidental":23.62,"incidentalCi":9.98,"builders":5.26,"buildersCi":0.7,"empty":84.33,"emptyCi":1.24,"stopped":1.35,"stoppedCi":0.29,"takes":31.11,"takesCi":1.64,"plants":3.11,"plantsCi":0.48,"scores":1.17,"scoresCi":0.27,"deaths":15.12,"deathsCi":0.43},"low":{"n":41,"laid":0.92,"laidCi":0.17,"smashed":24.66,"smashedCi":1.93,"tactic":19.78,"tacticCi":1.31,"incidental":16.03,"incidentalCi":10.28,"builders":2.65,"buildersCi":0.41,"empty":87.04,"emptyCi":1.66,"stopped":0.57,"stoppedCi":0.2,"takes":32.85,"takesCi":2.49,"plants":3.22,"plantsCi":0.6,"scores":1.34,"scoresCi":0.36,"deaths":15.92,"deathsCi":0.54},"before":4.6,"after":2.4,"beforeAll":[5,5,4,5,4],"afterAll":[2,2,3,3,2]},{"id":"claims","name":"Claimable structures","group":"original","what":"Wall in a part spawner or raise a mast to own it.","verdict":["Rework","The most smashing of any single idea, but it pulls players off the cube."],"about":["Wall in a weapon-part spawner to own it, or raise a mast in midfield to spot enemies and refill ammo. The other team can tear either down.","Build rings and masts, and dig out the enemy's.","The most smashing of any single idea, but players left the cube to fight over structures."],"full":{"n":64,"laid":28.06,"laidCi":1.42,"smashed":57.24,"smashedCi":3.04,"tactic":51.59,"tacticCi":2.9,"incidental":16.6,"incidentalCi":7.45,"builders":26.61,"buildersCi":1.3,"empty":61.1,"emptyCi":1.18,"stopped":6.88,"stoppedCi":0.67,"takes":29.61,"takesCi":1.39,"plants":2.77,"plantsCi":0.35,"scores":0.92,"scoresCi":0.24,"deaths":14.35,"deathsCi":0.38},"low":{"n":41,"laid":10.3,"laidCi":1.5,"smashed":23.15,"smashedCi":2.45,"tactic":17.15,"tacticCi":1.77,"incidental":17.34,"incidentalCi":11.33,"builders":9.24,"buildersCi":1.11,"empty":78.72,"emptyCi":1.82,"stopped":2.73,"stoppedCi":0.53,"takes":30.9,"takesCi":1.82,"plants":3.22,"plantsCi":0.46,"scores":1.32,"scoresCi":0.29,"deaths":15.75,"deathsCi":0.53},"before":5.6,"after":3.8,"beforeAll":[5,6,6,6,5],"afterAll":[4,3,4,4,4]},{"id":"miasma","name":"Miasma tide","group":"original","what":"Periodic ground gas forces everyone to pillar up or leave.","verdict":["Drop","Detonations fell by more than half."],"about":["Every 100 seconds, poison gas covers the ground in midfield for 25 seconds. Soft blocks are left behind when it clears.","Pillar up above the gas if holding blocks, otherwise run out of it.","Little extra building, and detonations fell by more than half."],"full":{"n":64,"laid":7.86,"laidCi":0.58,"smashed":21.15,"smashedCi":2.23,"tactic":11.86,"tacticCi":2.06,"incidental":10.14,"incidentalCi":4.87,"builders":19.64,"buildersCi":1.46,"empty":72.68,"emptyCi":1.41,"stopped":3.25,"stoppedCi":0.45,"takes":27.75,"takesCi":1.48,"plants":2.33,"plantsCi":0.33,"scores":0.69,"scoresCi":0.2,"deaths":13.01,"deathsCi":0.42},"low":{"n":41,"laid":4.11,"laidCi":0.4,"smashed":13.11,"smashedCi":1.27,"tactic":3.56,"tacticCi":0.86,"incidental":10.25,"incidentalCi":6.06,"builders":10.11,"buildersCi":1.05,"empty":76.7,"emptyCi":1.61,"stopped":1.77,"stoppedCi":0.4,"takes":28.76,"takesCi":2.17,"plants":2.46,"plantsCi":0.47,"scores":0.9,"scoresCi":0.27,"deaths":13.63,"deathsCi":0.37},"before":3.4,"after":2,"beforeAll":[3,3,4,4,3],"afterAll":[2,2,2,2,2]},{"id":"squad","name":"Squad orders","group":"original","what":"Marked build and breach jobs that CPU teammates join.","verdict":["Not for bricks","More breaching, very little laying."],"about":["The team gets marked jobs: wall up a gate, or breach the cover an enemy is using. Teammates who join dig faster and earn ammo.","Up to two bots take each nearby job.","Much more breaching, very little laying, since players still lacked blocks."],"full":{"n":64,"laid":8.36,"laidCi":0.82,"smashed":34.76,"smashedCi":3.75,"tactic":30.26,"tacticCi":3.67,"incidental":20.94,"incidentalCi":10.99,"builders":15.79,"buildersCi":1.43,"empty":71.42,"emptyCi":1.61,"stopped":3.77,"stoppedCi":0.55,"takes":29.02,"takesCi":1.76,"plants":3.59,"plantsCi":0.41,"scores":1.7,"scoresCi":0.28,"deaths":15.79,"deathsCi":0.49},"low":{"n":41,"laid":4.25,"laidCi":0.61,"smashed":19.26,"smashedCi":2.09,"tactic":13.31,"tacticCi":1.31,"incidental":15.12,"incidentalCi":11.2,"builders":7.76,"buildersCi":0.99,"empty":80.37,"emptyCi":1.82,"stopped":1.76,"stoppedCi":0.34,"takes":30.76,"takesCi":1.98,"plants":3.41,"plantsCi":0.49,"scores":1.54,"scoresCi":0.37,"deaths":15.82,"deathsCi":0.65},"before":4.6,"after":3.6,"beforeAll":[4,5,5,4,5],"afterAll":[3,4,4,3,4]},{"id":"foundation","name":"Foundation plant","group":"bold","what":"The cube can only be planted once 8 bricks ring the enemy pad.","verdict":["Skip","Forces bricks onto the objective and costs about 3 plants in 10."],"about":["You cannot plant the cube until 8 blocks ring the enemy pad. The attacking team is handed a few blocks when it picks up the cube.","Attackers lay the ring; defenders tear it down.","It forces bricklaying, but it cost about 3 plants in every 10."],"full":{"n":64,"laid":28.97,"laidCi":1.98,"smashed":25.55,"smashedCi":3.17,"tactic":20.53,"tacticCi":2.94,"incidental":15.65,"incidentalCi":8.03,"builders":35.89,"buildersCi":2.48,"empty":28.37,"emptyCi":1.92,"stopped":10.18,"stoppedCi":1.2,"takes":30.36,"takesCi":1.64,"plants":2.55,"plantsCi":0.4,"scores":1.45,"scoresCi":0.31,"deaths":15.24,"deathsCi":0.5},"low":{"n":41,"laid":21.74,"laidCi":1.9,"smashed":15.65,"smashedCi":2.26,"tactic":10.47,"tacticCi":1.93,"incidental":22.4,"incidentalCi":12.79,"builders":23.32,"buildersCi":2.25,"empty":29.76,"emptyCi":2.54,"stopped":7.53,"stoppedCi":0.96,"takes":29.93,"takesCi":2.38,"plants":2.98,"plantsCi":0.49,"scores":1.63,"scoresCi":0.39,"deaths":15.62,"deathsCi":0.67},"before":6.2,"after":4.8,"beforeAll":[6,6,7,6,6],"afterAll":[4,5,5,5,5]},{"id":"rest","name":"Mason's rest","group":"bold","what":"Standing inside your own bricks heals fast.","verdict":["Good add-on","Cheap, healthy, and nearly half of lives laid a brick."],"about":["With your own blocks on at least three sides, you heal quickly. You spawn with 12 blocks.","When hurt, build a quick nest and sit in it for a few seconds.","Cheap and healthy: nearly half of all lives laid a block."],"full":{"n":64,"laid":39.44,"laidCi":1.68,"smashed":18.15,"smashedCi":3.05,"tactic":12.78,"tacticCi":2.83,"incidental":15.58,"incidentalCi":6.58,"builders":45.06,"buildersCi":1.89,"empty":1.17,"emptyCi":0.22,"stopped":11.14,"stoppedCi":1.05,"takes":27.09,"takesCi":1.41,"plants":3.98,"plantsCi":0.45,"scores":1.64,"scoresCi":0.29,"deaths":14.56,"deathsCi":0.45},"low":{"n":41,"laid":22.8,"laidCi":1.68,"smashed":9.05,"smashedCi":2.43,"tactic":4.16,"tacticCi":2.22,"incidental":10.47,"incidentalCi":7.98,"builders":24.57,"buildersCi":1.68,"empty":0.67,"emptyCi":0.23,"stopped":8.35,"stoppedCi":0.88,"takes":28.61,"takesCi":1.93,"plants":3.95,"plantsCi":0.48,"scores":1.88,"scoresCi":0.39,"deaths":15.64,"deathsCi":0.62},"before":5.2,"after":5.8,"beforeAll":[5,5,6,5,5],"afterAll":[6,6,6,5,6]},{"id":"highground","name":"High-ground masonry","group":"bold","what":"+30% damage while standing on your own bricks, up high.","verdict":["Maybe","Gets many players laying, but little smashing and detonations dipped slightly."],"about":["You do 30% more damage while standing on your own blocks, at least two above the ground. You spawn with 12 blocks.","Pillar up two blocks before shooting at a distant enemy.","Many players build a little. Smashing did not rise."],"full":{"n":64,"laid":32.54,"laidCi":1.73,"smashed":14.06,"smashedCi":2.59,"tactic":9.62,"tacticCi":2.37,"incidental":15.34,"incidentalCi":6.77,"builders":50.34,"buildersCi":2.16,"empty":0.39,"emptyCi":0.15,"stopped":11.7,"stoppedCi":1.16,"takes":29.48,"takesCi":1.53,"plants":3.45,"plantsCi":0.44,"scores":1.27,"scoresCi":0.29,"deaths":14.47,"deathsCi":0.46},"low":{"n":41,"laid":19.13,"laidCi":1.86,"smashed":7.36,"smashedCi":0.94,"tactic":2.55,"tacticCi":0.68,"incidental":13.95,"incidentalCi":8.35,"builders":25.39,"buildersCi":1.88,"empty":0.51,"emptyCi":0.23,"stopped":8.22,"stoppedCi":1,"takes":30.44,"takesCi":2.34,"plants":3.61,"plantsCi":0.46,"scores":1.59,"scoresCi":0.37,"deaths":15.6,"deathsCi":0.61},"before":4.8,"after":4.2,"beforeAll":[4,5,5,5,5],"afterAll":[4,5,4,4,4]},{"id":"eco_bunker","name":"Economy + Bunker","group":"combo","what":"Block economy and Bunker the bomb.","verdict":["Safe fallback","A large gain with the least risk. Roughly 60% of the leader's brick laying."],"about":["Block economy plus Bunker the bomb: a steady block supply, and a fortress fight after each plant.","Both behaviours together.","A solid, low-risk gain, though well behind the leaders."],"full":{"n":64,"laid":59.45,"laidCi":2.63,"smashed":21.75,"smashedCi":2.99,"tactic":15.88,"tacticCi":2.8,"incidental":15.06,"incidentalCi":8.6,"builders":44.67,"buildersCi":1.47,"empty":0.47,"emptyCi":0.15,"stopped":10.55,"stoppedCi":1.08,"takes":28.25,"takesCi":1.53,"plants":3.94,"plantsCi":0.36,"scores":1.73,"scoresCi":0.25,"deaths":14.8,"deathsCi":0.38},"low":{"n":41,"laid":34.03,"laidCi":2.51,"smashed":10.84,"smashedCi":1.86,"tactic":5.4,"tacticCi":1.59,"incidental":21.16,"incidentalCi":14.2,"builders":25,"buildersCi":1.62,"empty":0.31,"emptyCi":0.16,"stopped":9.66,"stoppedCi":1.32,"takes":29.85,"takesCi":1.83,"plants":4.12,"plantsCi":0.53,"scores":1.34,"scoresCi":0.33,"deaths":14.93,"deathsCi":0.61},"before":8.2,"after":7.6,"beforeAll":[8,9,8,8,8],"afterAll":[8,8,7,8,7]},{"id":"mason","name":"Mason update","group":"combo","what":"Economy, forts, bunker and foundation plant together.","verdict":["Trim it","Lots of building, but detonations fell by about 40%."],"about":["The boldest bundle: Block economy, Breakable forts, Bunker the bomb and Foundation plant.","All four behaviours together.","A lot of building and smashing, but detonations fell by about 40%."],"full":{"n":64,"laid":83.21,"laidCi":3.05,"smashed":39.65,"smashedCi":3.65,"tactic":31.49,"tacticCi":3.5,"incidental":14.7,"incidentalCi":8.3,"builders":55.51,"buildersCi":1.64,"empty":0.32,"emptyCi":0.15,"stopped":11.3,"stoppedCi":1.12,"takes":29.33,"takesCi":1.64,"plants":3.58,"plantsCi":0.43,"scores":0.92,"scoresCi":0.25,"deaths":13.96,"deathsCi":0.4},"low":{"n":41,"laid":49.89,"laidCi":2.94,"smashed":22.26,"smashedCi":2.67,"tactic":14.61,"tacticCi":2.08,"incidental":13.76,"incidentalCi":9.79,"builders":33.5,"buildersCi":1.77,"empty":0.21,"emptyCi":0.1,"stopped":10.16,"stoppedCi":0.95,"takes":30.8,"takesCi":1.87,"plants":3.17,"plantsCi":0.44,"scores":0.88,"scoresCi":0.27,"deaths":14.43,"deathsCi":0.55},"before":6.6,"after":6.4,"beforeAll":[6,7,7,6,7],"afterAll":[6,6,7,6,7]},{"id":"mason_lite","name":"Mason lite","group":"follow-up","what":"Economy, bunker and foundation plant.","verdict":["Skip","Foundation plant still costs plants."],"about":["Mason update with Breakable forts taken out, to find out what was hurting detonations.","The three remaining behaviours.","Detonations recovered but plants did not, and building dropped."],"full":{"n":64,"laid":67.63,"laidCi":2.21,"smashed":30.87,"smashedCi":3.65,"tactic":24.77,"tacticCi":3.48,"incidental":22.86,"incidentalCi":8.74,"builders":48.32,"buildersCi":1.74,"empty":0.47,"emptyCi":0.13,"stopped":10.76,"stoppedCi":1.3,"takes":28.8,"takesCi":1.57,"plants":3.03,"plantsCi":0.41,"scores":1.64,"scoresCi":0.27,"deaths":14.52,"deathsCi":0.46},"low":{"n":40,"laid":43.1,"laidCi":3.1,"smashed":20.78,"smashedCi":3.51,"tactic":15.1,"tacticCi":3.33,"incidental":24.75,"incidentalCi":14.2,"builders":30.82,"buildersCi":1.77,"empty":0.39,"emptyCi":0.16,"stopped":9.37,"stoppedCi":1.3,"takes":30.38,"takesCi":1.46,"plants":2.83,"plantsCi":0.47,"scores":1.2,"scoresCi":0.27,"deaths":15,"deathsCi":0.47},"before":null,"after":6.4,"beforeAll":null,"afterAll":[6,7,6,7,6]},{"id":"castle","name":"Castle siege","group":"follow-up","what":"Economy, forts and bunker.","verdict":["Worth a playtest","Walls that last, and a healthy match. Lays no more than Stamp building alone, and is the most work to build."],"about":["Mason update with Foundation plant taken out: Block economy, Breakable forts and Bunker the bomb.","The three remaining behaviours.","A healthier match than Mason update. The choice if you want walls that last, but it trails Stamp + Bunker clearly."],"full":{"n":64,"laid":72.71,"laidCi":3.15,"smashed":30.77,"smashedCi":3.42,"tactic":23.15,"tacticCi":3.3,"incidental":17.97,"incidentalCi":8.37,"builders":50.03,"buildersCi":1.74,"empty":0.19,"emptyCi":0.08,"stopped":11.35,"stoppedCi":1.31,"takes":28.2,"takesCi":1.49,"plants":3.97,"plantsCi":0.39,"scores":1.36,"scoresCi":0.27,"deaths":14.71,"deathsCi":0.46},"low":{"n":41,"laid":43.27,"laidCi":2.63,"smashed":14.88,"smashedCi":2.28,"tactic":8.1,"tacticCi":2.27,"incidental":21.53,"incidentalCi":14.94,"builders":27.9,"buildersCi":1.59,"empty":0.1,"emptyCi":0.06,"stopped":8.45,"stoppedCi":0.98,"takes":29.71,"takesCi":2.3,"plants":3.68,"plantsCi":0.6,"scores":1.54,"scoresCi":0.39,"deaths":15.01,"deathsCi":0.68},"before":null,"after":8.2,"beforeAll":null,"afterAll":[8,8,9,8,8]},{"id":"stamp_bunker","name":"Stamp + Bunker","group":"follow-up","what":"Stamp building and Bunker the bomb.","verdict":["Build this","Most bricks with healthy plants and detonations. Cheaper than any option with breakable base walls."],"about":["Stamp building plus Bunker the bomb: one-click walls from a refilling meter, and a fortress fight after each plant.","Both behaviours together.","The most laying, the most plants, and detonations held up. The recommendation."],"full":{"n":64,"laid":99.66,"laidCi":2.77,"smashed":45.38,"smashedCi":3.49,"tactic":30.97,"tacticCi":3.41,"incidental":17.19,"incidentalCi":8.71,"builders":53.44,"buildersCi":1.72,"empty":0,"emptyCi":0,"stopped":8.65,"stoppedCi":1.01,"takes":28.08,"takesCi":1.57,"plants":4.59,"plantsCi":0.44,"scores":1.7,"scoresCi":0.25,"deaths":14.98,"deathsCi":0.39},"low":{"n":41,"laid":49.53,"laidCi":2.74,"smashed":19.66,"smashedCi":2.11,"tactic":9.75,"tacticCi":1.81,"incidental":18.16,"incidentalCi":10.63,"builders":29.22,"buildersCi":1.74,"empty":0,"emptyCi":0,"stopped":5.8,"stoppedCi":0.82,"takes":31.02,"takesCi":1.75,"plants":3.66,"plantsCi":0.56,"scores":1.2,"scoresCi":0.32,"deaths":14.74,"deathsCi":0.5},"before":null,"after":9,"beforeAll":null,"afterAll":[9,9,9,9,9]}],"base":{"n":64,"laid":1.46,"laidCi":0.22,"smashed":15.63,"smashedCi":2.62,"tactic":10.78,"tacticCi":2.35,"incidental":23.9,"incidentalCi":9.85,"builders":3.96,"buildersCi":0.61,"empty":84.52,"emptyCi":1.28,"stopped":0.91,"stoppedCi":0.21,"takes":30.92,"takesCi":1.44,"plants":3.58,"plantsCi":0.41,"scores":1.59,"scoresCi":0.26,"deaths":16.13,"deathsCi":0.47},"baseLow":{"n":41,"laid":1,"laidCi":0.26,"smashed":8.86,"smashedCi":1.59,"tactic":3.28,"tacticCi":1.03,"incidental":14.48,"incidentalCi":8.4,"builders":2.27,"buildersCi":0.53,"empty":86.26,"emptyCi":1.64,"stopped":0.67,"stoppedCi":0.23,"takes":32.1,"takesCi":2.43,"plants":3.02,"plantsCi":0.5,"scores":1.54,"scoresCi":0.32,"deaths":16.2,"deathsCi":0.62},"stock":{"n":64,"laid":0.49,"laidCi":0.12,"smashed":5.32,"smashedCi":0.5,"tactic":0,"tacticCi":0,"incidental":23.21,"incidentalCi":10.37,"builders":1.62,"buildersCi":0.37,"empty":87.55,"emptyCi":1.16,"stopped":0.21,"stoppedCi":0.1,"takes":31.91,"takesCi":1.63,"plants":3.06,"plantsCi":0.36,"scores":1.44,"scoresCi":0.28,"deaths":16.1,"deathsCi":0.48},"about":{"stock":["The game as it ships today. You spawn with only a pickaxe, and the only way to get blocks is to dig them.","The bots that are in the game now. They dig to get through terrain and rarely place anything.","Almost no building. This shows how much of the change below comes from smarter bots."],"base":["Today's rules, unchanged. This is \"Before\", the line every idea is compared with.","Smarter bots: they break cover an enemy is hiding behind, and throw up a two-block pillar when shot from range.","Smashing rises, but laying stays tiny because players usually have no blocks to lay."]}};
+const D = P.data, B = P.base;
+const $ = (s) => document.querySelector(s);
+const f1 = (v) => v == null ? '–' : v.toFixed(1);
+const byId = Object.fromEntries(D.map((d) => [d.id, d]));
+const hurt = (d) => d.full.scores <= B.scores * 0.75;
+
+const top1 = byId.stamp_bunker;
+$('#x-lay').textContent = Math.round(top1.full.laid / B.laid);
+$('#x-smash').textContent = (top1.full.smashed / B.smashed).toFixed(1);
+document.querySelectorAll('.b-lay').forEach((e) => e.textContent = f1(B.laid));
+document.querySelectorAll('.b-smash').forEach((e) => e.textContent = f1(B.smashed));
+$('.b-stock-lay').textContent = f1(P.stock.laid);
+$('.b-stock-smash').textContent = f1(P.stock.smashed);
+$('#tiles').innerHTML = [
+  ['Bricks laid per minute', f1(B.laid), f1(top1.full.laid)],
+  ['Smashed on purpose per minute', f1(B.smashed), f1(top1.full.smashed)],
+  ['Lives that laid a brick', Math.round(B.builders) + '%', Math.round(top1.full.builders) + '%'],
+  ['Detonations per match', f1(B.scores), f1(top1.full.scores)],
+].map(([k, a, b]) => `<div class="panel tile"><span>${k}</span><b>${a} → ${b}</b><span>before → Stamp + Bunker</span></div>`).join('');
+
+const tip = $('#tip');
+document.addEventListener('pointermove', (e) => {
+  const t = e.target.closest('[data-tip]');
+  tip.hidden = !t;
+  if (!t) return;
+  tip.textContent = t.dataset.tip;
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - 270) + 'px';
+  tip.style.top = (e.clientY + 14) + 'px';
+});
+
+const W = 860, LEFT = 180, ROW = 24;
+const svg = (h, body, label) => `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${label}">${body}</svg>`;
+const axis = (x, max, step, h) => {
+  let s = '';
+  for (let v = 0; v <= max; v += step) s += `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="18" y2="${h}"/><text class="m" x="${x(v)}" y="12" text-anchor="middle">${v}</text>`;
+  return s;
+};
+const dashed = (x, v, h) => `<line x1="${x(v)}" x2="${x(v)}" y1="18" y2="${h}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+
+/** Rows of: ring (low), filled dot (high), optional interval whisker. */
+function dots(el, rows, { max, step, ref, color, label }) {
+  const h = 24 + rows.length * ROW;
+  const x = (v) => LEFT + (v / max) * (W - LEFT - 56);
+  let s = axis(x, max, step, h) + (ref != null ? dashed(x, ref, h) : '');
+  rows.forEach((r, i) => {
+    const y = 34 + i * ROW;
+    s += `<g data-tip="${r.tip}"><rect x="0" y="${y - ROW / 2}" width="${W}" height="${ROW}" fill="transparent"/>`;
+    s += `<text x="${LEFT - 10}" y="${y + 4}" text-anchor="end">${r.name}</text>`;
+    if (r.low != null && r.high != null) s += `<line x1="${x(r.low)}" x2="${x(r.high)}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="3"/>`;
+    if (r.ci) s += `<line x1="${x(Math.max(0, r.high - r.ci))}" x2="${x(r.high + r.ci)}" y1="${y}" y2="${y}" stroke="${r.color || color}" stroke-width="2"/>`;
+    if (r.low != null) s += `<circle cx="${x(r.low)}" cy="${y}" r="4.5" fill="var(--panel)" stroke="${r.lowColor || color}" stroke-width="2"/>`;
+    if (r.high != null) s += `<circle cx="${x(r.high)}" cy="${y}" r="5.5" fill="${r.color || color}" stroke="var(--panel)" stroke-width="2"/>`;
+    s += `<text class="m" x="${W - 4}" y="${y + 4}" text-anchor="end">${f1(r.high)}</text></g>`;
+  });
+  $(el).innerHTML = svg(h, s, label);
+}
+
+const sortBy = (f) => D.slice().sort((a, b) => f(b) - f(a));
+dots('#laid', sortBy((d) => d.full.laid).map((d) => ({ name: d.name, high: d.full.laid, low: d.low && d.low.laid,
+  tip: `${d.name}: ${f1(d.full.laid)} a minute if everyone uses it, ${f1(d.low && d.low.laid)} at 35%` })),
+  { max: 110, step: 20, ref: B.laid, color: 'var(--lay)', label: 'Bricks laid per minute by idea' });
+dots('#smashed', sortBy((d) => d.full.smashed).map((d) => ({ name: d.name, high: d.full.smashed, low: d.low && d.low.smashed,
+  tip: `${d.name}: ${f1(d.full.smashed)} a minute if everyone uses it, ${f1(d.low && d.low.smashed)} at 35%` })),
+  { max: 70, step: 10, ref: B.smashed, color: 'var(--smash)', label: 'Blocks smashed on purpose per minute by idea' });
+dots('#health', sortBy((d) => d.full.scores).map((d) => ({ name: d.name, high: d.full.scores, ci: d.full.scoresCi, color: hurt(d) ? 'var(--bad)' : 'var(--smash)',
+  tip: `${d.name}: ${d.full.scores.toFixed(2)} ± ${d.full.scoresCi} detonations, ${d.full.plants.toFixed(2)} plants per match` })),
+  { max: 2.5, step: 0.5, ref: B.scores, color: 'var(--smash)', label: 'Detonations per match by idea' });
+dots('#review', sortBy((d) => d.after ?? d.before ?? 0).map((d) => ({ name: d.name, high: d.after, low: d.before, lowColor: 'var(--muted)',
+  tip: `${d.name}: before ${d.beforeAll ? d.beforeAll.join(', ') : 'not scored'}; after ${d.afterAll ? d.afterAll.join(', ') : 'not scored'}` })),
+  { max: 10, step: 2, color: 'var(--lay)', label: 'Reviewer score before and after simulation' });
+
+(function scatter() {
+  const H = 470, l = 44, b = 40;
+  const x = (v) => l + (v / 110) * (W - l - 20), y = (v) => H - b - (v / 65) * (H - b - 14);
+  let s = '';
+  for (let v = 0; v <= 100; v += 20) s += `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="14" y2="${H - b}"/><text class="m" x="${x(v)}" y="${H - b + 16}" text-anchor="middle">${v}</text>`;
+  for (let v = 0; v <= 60; v += 10) s += `<line class="grid" x1="${l}" x2="${W - 20}" y1="${y(v)}" y2="${y(v)}"/><text class="m" x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  s += `<text class="m" x="${(l + W) / 2}" y="${H - 6}" text-anchor="middle">Bricks laid per minute</text><text class="m" transform="translate(11 ${H / 2}) rotate(-90)" text-anchor="middle">Smashed on purpose per minute</text>`;
+  const pts = D.map((d) => ({ name: d.name, a: d.full.laid, s: d.full.smashed, d }));
+  pts.unshift({ name: 'Before', a: B.laid, s: B.smashed, before: true });
+  const taken = pts.map((p) => ({ x0: x(p.a) - 6, x1: x(p.a) + 6, y0: y(p.s) - 6, y1: y(p.s) + 6 }));
+  const clash = (r) => r.x0 < l || r.x1 > W - 4 || r.y0 < 0 || r.y1 > H - b || taken.some((t) => r.x0 < t.x1 && r.x1 > t.x0 && r.y0 < t.y1 && r.y1 > t.y0);
+  for (const p of pts) {
+    const cx = x(p.a), cy = y(p.s), best = p.d && (p.d.id === 'stamp_bunker');
+    const tipText = p.before ? `Before: ${f1(p.a)} laid, ${f1(p.s)} smashed` : `${p.name}: ${f1(p.a)} laid, ${f1(p.s)} smashed, ${p.d.full.scores.toFixed(2)} detonations`;
+    s += `<circle data-tip="${tipText}" cx="${cx}" cy="${cy}" r="${best ? 9 : 6}" fill="${p.before ? 'var(--ink)' : 'var(--lay)'}" stroke="${p.d && hurt(p.d) ? 'var(--bad)' : 'var(--panel)'}" stroke-width="${p.d && hurt(p.d) ? 3.5 : 2}"/>`;
+    // Place each label where it does not collide; unplaced ones stay in the tooltip and table.
+    const w = p.name.length * 6.4;
+    for (const [dx, dy, anchor] of [[10, 4, 'start'], [-10, 4, 'end'], [0, -11, 'middle'], [0, 19, 'middle'], [8, -9, 'start'], [8, 17, 'start'], [-8, -9, 'end'], [-8, 17, 'end'], [0, -24, 'middle'], [0, 32, 'middle']]) {
+      const x0 = cx + dx - (anchor === 'end' ? w : anchor === 'middle' ? w / 2 : 0);
+      const r = { x0, x1: x0 + w, y0: cy + dy - 10, y1: cy + dy + 2 };
+      if (clash(r)) continue;
+      taken.push(r);
+      s += `<text x="${cx + dx}" y="${cy + dy}" text-anchor="${anchor}"${best ? ' font-weight="600"' : ''}>${p.name}</text>`;
+      break;
+    }
+  }
+  $('#scatter').innerHTML = svg(H, s, 'Bricks laid against blocks smashed for every idea');
+})();
+
+const COLS = [
+  ['name', 'Idea'], ['sim', 'Sim score'], ['before', 'Review before'], ['after', 'Review after'], ['laid', 'Laid/min'],
+  ['smashed', 'Smashed/min'], ['builders', 'Lives that built'], ['plants', 'Plants'], ['scores', 'Detonations'], ['takes', 'Cube pickups'],
+];
+let sortKey = 'sim';
+function table() {
+  const w = ['lay', 'smash', 'health'].map((k) => +$('#w-' + k).value);
+  ['lay', 'smash', 'health'].forEach((k, i) => $('#o-' + k).textContent = w[i]);
+  const sim = (m) => {
+    const health = (Math.min(1, m.plants / B.plants) + Math.min(1, m.scores / B.scores)) / 2;
+    const total = w[0] + w[1] + w[2] || 1;
+    return 10 * (w[0] * Math.min(1, m.laid / 80) + w[1] * Math.min(1, m.smashed / 60) + w[2] * health) / total;
+  };
+  const rows = D.map((d) => ({ name: d.name, sim: sim(d.full), before: d.before, after: d.after, ...pick(d.full) }));
+  rows.push({ name: 'Before (today\'s rules)', sim: sim(B), before: null, after: null, ...pick(B) });
+  rows.sort((a, b) => sortKey === 'name' ? a.name.localeCompare(b.name) : (b[sortKey] ?? -1) - (a[sortKey] ?? -1));
+  $('#table').innerHTML = `<thead><tr>${COLS.map(([k, t]) => `<th aria-sort="${k === sortKey ? 'descending' : 'none'}"><button data-k="${k}">${t}${k === sortKey ? ' ↓' : ''}</button></th>`).join('')}</tr></thead><tbody>` +
+    rows.map((r) => `<tr>${COLS.map(([k]) => `<td>${k === 'name' ? r.name : k === 'builders' ? Math.round(r[k]) + '%' : k === 'plants' || k === 'scores' ? r[k].toFixed(2) : f1(r[k])}</td>`).join('')}</tr>`).join('') + '</tbody>';
+}
+function pick(m) { return { laid: m.laid, smashed: m.smashed, builders: m.builders, plants: m.plants, scores: m.scores, takes: m.takes }; }
+$('#table').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { sortKey = b.dataset.k; table(); } });
+document.querySelectorAll('.sliders input').forEach((i) => i.addEventListener('input', table));
+table();
+
+const GROUPS = [
+  ['Starting points', ['stock', 'base']],
+  ['The 13 ideas from the brainstorm', ['economy', 'stamp', 'mortar', 'batter', 'spall', 'collapse', 'forts', 'bunker', 'crater', 'seams', 'claims', 'miasma', 'squad']],
+  ['Three bolder bricklaying ideas', ['foundation', 'rest', 'highground']],
+  ['Combinations', ['eco_bunker', 'mason', 'mason_lite', 'castle', 'stamp_bunker']],
+];
+const entry = (id) => byId[id] || { name: id === 'stock' ? 'Today\'s game' : 'Before', about: P.about[id], full: id === 'stock' ? P.stock : B };
+$('#index').innerHTML = GROUPS.flatMap(([, ids]) => ids).map((id) => `<a href="#v-${id}">${entry(id).name}</a>`).join('');
+$('#variants').innerHTML = GROUPS.map(([title, ids]) => `<h3 class="group">${title}</h3>` + ids.map((id) => {
+  const d = entry(id), m = d.full, [rule, bots, result] = d.about;
+  return `<article class="panel card" id="v-${id}"><header><h3>${d.name}</h3>${d.verdict ? `<span class="tag">${d.verdict[0]}</span>` : ''}</header>
+    <dl><dt>The rule</dt><dd>${rule}</dd><dt>What bots did</dt><dd>${bots}</dd><dt>What happened</dt><dd>${result}</dd></dl>
+    <p class="nums">${f1(m.laid)} bricks laid/min · ${f1(m.smashed)} smashed/min · ${f1(m.plants)} plants · ${f1(m.scores)} detonations</p></article>`;
+}).join('')).join('');
+</script>
