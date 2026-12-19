@@ -44,3 +44,20 @@ for (const mode of ['classic', 'castle', 'stamp_bunker']) {
   console.log(`${mode}: ${secs.toFixed(0)} s, ${batches} batches, ${events} events (${seen.size} kinds), ` +
     `${(bytes / secs / 1024).toFixed(1)} KB/s per client, largest snapshot ${maxSnap} B, world diff ${worldDiff}`);
 }
+
+// The reliable batch can overtake the unreliable snapshot sent before it: that must not undo a death.
+{
+  const opts = { seed: 42, mode: 'classic', humanPlayer: false, perTeam: 5 };
+  const host = new GC.Game(opts), client = new GC.Game(opts);
+  const enc = new GC.NetSync.Encoder(host), dec = new GC.NetSync.Decoder(client);
+  const stale = enc.snapshot();
+  enc.snapshot();
+  const victim = host.actors[1];
+  victim.protectT = 0;
+  host.damage(victim, 1000, host.actors[host.actors.length - 1], 'sword');
+  assert(!victim.alive, 'late snapshot: the victim died on the host');
+  dec.batch(JSON.parse(JSON.stringify(enc.batch())));
+  dec.snapshot(stale);
+  assert(!client.actors[1].alive, 'late snapshot: an older one revived a dead player');
+  console.log('late snapshot after a death: checked');
+}

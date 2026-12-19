@@ -110,6 +110,8 @@
       this.byId = new Map(game.actors.map((a) => [a.id, a]));
       this.last = 0;
       this.pickups = new Map();
+      // Actor -> tick of their last death or spawn. An older snapshot can turn up after that batch.
+      this.lifeTick = new Map();
       for (const a of game.actors) a.remote = true;
     }
 
@@ -131,7 +133,8 @@
         if (!this.own(a)) { a.yaw = r[7]; a.pitch = r[8]; }
         a.hp = r[9];
         const f = r[10];
-        a.alive = !!(f & 1); a.crouching = !!(f & 2); a.onGround = !!(f & 4);
+        if (!(s.k < this.lifeTick.get(a))) a.alive = !!(f & 1);
+        a.crouching = !!(f & 2); a.onGround = !!(f & 4);
         a.mining = f & 32 ? a.mining || {} : null;
         a.cooldown = f & 64 ? 1 : 0;
         a.protectT = f & 512 ? 1 : 0;
@@ -193,6 +196,7 @@
         if (e.type === 'death' && e.victim) {
           e.victim.lastDrop = e.lastDrop;
           e.victim.alive = false;
+          this.lifeTick.set(e.victim, b.k);
         }
         if (e.type === 'spawn' && e.actor) {
           // Respawning faces you back up the field: take the host's aim this once.
@@ -200,6 +204,7 @@
           a.yaw = a.team === 0 ? Math.PI : 0;
           a.pitch = 0;
           a.alive = true;
+          this.lifeTick.set(a, b.k);
         }
         if (e.type === 'over') { g.over = true; g.winner = e.winner; }
         g.events.push(e);
