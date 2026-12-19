@@ -6,6 +6,7 @@
   <title>Guncraft Ultra</title>
   <link rel="icon" href="assets/icon.svg">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="lan.css">
 </head>
 <body data-mode="menu">
   <canvas id="view"></canvas>
@@ -56,10 +57,12 @@
         <label>Players on this screen
           <select id="opt-players"><option>1</option><option>2</option><option>3</option><option>4</option></select>
         </label>
+        <label>Controllers
+          <select id="opt-pads"><option value="on">Use them</option><option value="off">Ignore them in this window</option></select>
+        </label>
         <div id="seats"></div>
         <p id="pad-status"></p>
       </div>
-      <div id="lan"></div>
       <div class="options">
         <label class="wide">Game mode (applies to a new match)
           <select id="opt-mode"></select>
@@ -94,6 +97,7 @@
         <button id="resume">Resume</button>
         <button id="start">Start match</button>
       </div>
+      <div id="lan"></div>
       <div class="help">
         <div>
           <h3>Keyboard and mouse</h3>
@@ -145,5 +149,11 @@
   <script src="js/client/input.js"></script>
   <script src="js/client/console.js"></script>
   <script src="js/client/main.js"></script>
+  <script src="js/net/mqtt.js"></script>
+  <script src="js/net/rendezvous.js"></script>
+  <script src="js/net/peer.js"></script>
+  <script src="js/net/sync.js"></script>
+  <script src="js/net/lan.js"></script>
+  <script src="js/net/ui.js"></script>
 </body>
 </html>

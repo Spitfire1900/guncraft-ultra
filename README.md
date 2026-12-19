@@ -51,6 +51,20 @@ team, together or against each other. CPU players fill the remaining places.
 Player 1 always has the keyboard and mouse. With a controller for everyone, they are handed out in
 order (player 1 gets the first); with fewer, players 2 and up take them.
 
+## LAN games
+
+Up to 10 computers on the same network, each with 1 to 4 players (splitscreen), so up to 40 people.
+Nobody types an address: everyone opens the game, one person picks **Host a LAN game** and the
+others pick **Find LAN games** and join it. The host sets the mode, the detonations, and whether
+CPU players fill the empty slots or it's people only, and anyone can switch their own players' teams.
+
+How the machines find each other: each browser asks Google's STUN servers for its network's public
+address, and machines that share one meet in an encrypted room on free public MQTT brokers (no
+account or sign-up). From then on the game runs directly between the computers over WebRTC. So
+finding each other needs an internet connection, but the match itself stays on your network.
+If your networks differ (or the automatic search finds nothing), type the same **room code** on every
+machine. The host runs the match; if the host leaves, the match ends. A match in progress can't be joined.
+
 ## Developer console
 
 Press **~** during a match. It pauses the match while open. Type `help` for the full list. Highlights:
@@ -107,5 +121,7 @@ middle click) to raise a wall, and in economy modes **R** to trade 12 bricks for
 - `js/sim/brick.js`, `brickbot.js` — the brick modes and how bots play them.
 - `node test/rules.js` — rule checks.
 - `node test/sim.js 3 medium expert` — headless bot-vs-bot matches for balancing.
+- `js/net/` — LAN play: `rendezvous.js` (finding each other), `peer.js` (WebRTC), `sync.js` (mirroring a match), `lan.js` (host and joining sessions), `ui.js` (the lobby).
+- `node test/net.js`, `node test/lan.js` — match mirroring, and LAN sessions over a simulated network.
 
 [Three.js](https://threejs.org) r160 is vendored in `vendor/` (MIT).

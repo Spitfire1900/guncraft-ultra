@@ -84,7 +84,7 @@
     constructor(opts = {}) {
       this.opts = Object.assign({
         seed: 1234, allyDiff: 'medium', enemyDiff: 'medium', scoreLimit: RULES.scoreLimit,
-        duration: RULES.duration, humanPlayer: true, mode: 'classic', perTeam: GC.PER_TEAM,
+        duration: RULES.duration, humanPlayer: true, mode: 'classic', perTeam: GC.PER_TEAM, bots: true,
       }, opts);
       // The people playing: [{ name, team, ...extra }]. Extra fields are copied onto their actor.
       const humans = this.opts.humans || (this.opts.humanPlayer ? [{ team: 0 }] : []);
@@ -128,6 +128,7 @@
         let bot = 0;
         for (let i = 0; i < n; i++) {
           const human = taken.get(i);
+          if (!human && this.opts.bots === false) continue; // LAN games can be people only
           const diff = human ? null : pick(team === 0 ? this.opts.allyDiff : this.opts.enemyDiff);
           const which = human ? humans.indexOf(human) : -1;
           const name = human ? human.name || (humans.length > 1 ? `Player ${which + 1}` : 'You') : (GC.BOT_NAMES[team][bot++] || 'Rook');

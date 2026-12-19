@@ -34,8 +34,13 @@
     return Object.assign(map, { lx: axis(0), ly: axis(1), rx: axis(raw ? 3 : 2), ry: axis(raw ? 4 : 3) });
   }
 
-  /** Connected controllers, in the browser's order. They appear once a button has been pressed. */
+  /**
+   * Connected controllers, in the browser's order. They appear once a button has been pressed.
+   * Browsers hand every controller to every window, focused or not, so a window can opt out
+   * (GC.padsEnabled = false): two copies of the game on one computer then don't share a pad.
+   */
   function pads() {
+    if (GC.padsEnabled === false) return [];
     const list = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     return [...list].filter((p) => p && p.connected);
   }
