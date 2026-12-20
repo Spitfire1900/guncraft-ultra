@@ -2,6 +2,9 @@
 (function (GC) {
   'use strict';
 
+  /** Text made safe to put into innerHTML, as content or inside a quoted attribute. */
+  GC.esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
   GC.W = 64;   // arena width (x)
   GC.H = 32;   // height (y)
   GC.L = 112;  // length (z), blue base at low z, red base at high z

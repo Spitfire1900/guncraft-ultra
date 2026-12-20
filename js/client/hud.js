@@ -1,13 +1,13 @@
 // DOM heads-up display: score, objective, inventory, minimap, markers and overlays.
 (function (GC) {
   'use strict';
-  const { W, L, WEAPONS, WEAPON_ORDER } = GC;
+  const { W, L, WEAPONS, WEAPON_ORDER, esc } = GC;
   const hex = (c) => '#' + c.toString(16).padStart(6, '0');
   const clock = (s) => {
     s = Math.max(0, Math.ceil(s));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
-  const CAUSE = (c) => (WEAPONS[c] ? WEAPONS[c].name : c === 'cube' ? 'the Golden Cube' : c === 'fall' ? 'gravity' : c);
+  const CAUSE = (c) => (WEAPONS[c] ? WEAPONS[c].name : c === 'cube' ? 'the Golden Cube' : c === 'fall' ? 'gravity' : esc(c));
   const MAP_COLORS = [null, '#5f9a40', '#86603f', '#808084', '#68502f', '#3c7a30', '#b28c56', '#33343a',
     '#8c7870', '#3a5cc4', '#bc3e36', '#9ab8ff', '#ffa89c', '#d2c28c',
     '#b0503a', '#d06a42', '#6e4a44', '#4262be', '#b8423a', '#7f93c8', '#c88a80'];
@@ -58,7 +58,7 @@
 
     /** Name this pane (splitscreen only). */
     label(actor, shown) {
-      this.set('who', shown ? `<span class="t${actor.team}">${actor.name}</span>` : '');
+      this.set('who', shown ? `<span class="t${actor.team}">${esc(actor.name)}</span>` : '');
     }
 
     key(what) { return `<kbd>${(this.pad ? PAD : KEYS)[what]}</kbd>`; }
@@ -139,7 +139,7 @@
     }
 
     kill(victim, attacker, cause) {
-      const name = (a) => `<b class="t${a.team}">${a.name}</b>`;
+      const name = (a) => `<b class="t${a.team}">${esc(a.name)}</b>`;
       const html = attacker && attacker !== victim
         ? `${name(attacker)} <i>${CAUSE(cause)}</i> ${name(victim)}`
         : `${name(victim)} <i>died to ${CAUSE(cause)}</i>`;
@@ -151,11 +151,11 @@
       const d = me.lastDrop;
       const got = d.dropped.map((it) => (it.weapon
         ? `${WEAPONS[it.weapon].name} ${WEAPONS[it.weapon].parts[it.index]}`
-        : `${it.count} ${it.material}`));
-      this.deathInfo = `<h2>${killer && killer !== me ? `${killer.name} got you` : 'You died'}</h2>
+        : esc(`${it.count} ${it.material}`)));
+      this.deathInfo = `<h2>${killer && killer !== me ? `${esc(killer.name)} got you` : 'You died'}</h2>
         <p>with ${CAUSE(cause)}</p>
         <p class="drop">${got.length ? 'Dropped here: ' + got.join(', ') : 'You had nothing to drop.'}</p>
-        ${d.destroyed ? `<p class="lost">${d.destroyed} other item${d.destroyed > 1 ? 's were' : ' was'} destroyed.</p>` : ''}`;
+        ${d.destroyed ? `<p class="lost">${esc(d.destroyed)} other item${d.destroyed > 1 ? 's were' : ' was'} destroyed.</p>` : ''}`;
     }
 
     objective(viewer) {
@@ -167,8 +167,8 @@
       if (c.state === 'exploded') return 'Boom! The cube is reforming…';
       if (c.carrier === viewer) return 'You have the cube: plant it on the enemy target';
       if (c.carrier) {
-        return c.carrier.team === mine ? `Escort ${c.carrier.name} to the enemy base`
-          : `<span class="warn">${c.carrier.name} has the cube: stop them</span>`;
+        return c.carrier.team === mine ? `Escort ${esc(c.carrier.name)} to the enemy base`
+          : `<span class="warn">${esc(c.carrier.name)} has the cube: stop them</span>`;
       }
       if (viewer.tier() === 0) return 'Gather weapon parts, then take the Golden Cube';
       return c.state === 'dropped' ? `Grab the dropped cube (returns in ${Math.ceil(c.timer)}s)` : 'Take the Golden Cube from the centre';
@@ -182,7 +182,7 @@
           const have = me.parts.has(id + ':' + k);
           return `<span class="pip${have ? ' on' : ''}" style="${have ? `background:${hex(w.color)}` : ''}">${name}</span>`;
         }).join('');
-        const info = w.ammo !== undefined && owned ? `<em>${me.ammo[id]}</em>` : '';
+        const info = w.ammo !== undefined && owned ? `<em>${esc(me.ammo[id])}</em>` : '';
         const cls = ['slot', owned ? 'owned' : n ? 'partial' : 'locked', me.weapon === id ? 'active' : ''].join(' ');
         return `<div class="${cls}">${this.pad ? '' : `<kbd>${i + 1}</kbd>`}<strong style="color:${hex(w.color)}">${w.name}</strong>${info}
           <div class="pips">${pips || '<span class="pip on">always yours</span>'}</div></div>`;
@@ -194,7 +194,7 @@
       const hint = !brick ? (this.pad ? `${swap} · <kbd>Y</kbd> place` : 'Q to switch · right-click to build')
         : `${this.key('wall')} wall${dig}${brick.economy ? ` · ${this.key('trade')} ammo` : ` · ${swap}`}`;
       this.set('materials', shown.map((m) =>
-        `<span class="${me.material === m ? 'active' : ''}">${brick && m === 'planks' ? 'bricks' : m} <b>${me.blocks[m]}</b></span>`).join('') +
+        `<span class="${me.material === m ? 'active' : ''}">${brick && m === 'planks' ? 'bricks' : m} <b>${esc(me.blocks[m])}</b></span>`).join('') +
         `<small>${brick && brick.stamp ? `${this.key('wall')} wall${dig}` : hint}</small>`);
     }
 
@@ -228,26 +228,26 @@
     scoreboard() {
       const rows = (team) => this.game.actors.filter((a) => a.team === team)
         .sort((a, b) => b.kills - a.kills)
-        .map((a) => `<tr><td>${a.name}</td><td>${a.difficulty ? GC.DIFFICULTY[a.difficulty].label : 'Human'}</td>
-          <td>${a.kills}</td><td>${a.deaths}</td><td>${a.plants}</td><td>${a.defuses}</td></tr>`).join('');
-      return [0, 1].map((t) => `<table><caption class="t${t}">${GC.TEAM_NAMES[t]} · ${this.game.score[t]}</caption>
+        .map((a) => `<tr><td>${esc(a.name)}</td><td>${a.difficulty ? GC.DIFFICULTY[a.difficulty].label : 'Human'}</td>
+          <td>${esc(a.kills)}</td><td>${esc(a.deaths)}</td><td>${esc(a.plants)}</td><td>${esc(a.defuses)}</td></tr>`).join('');
+      return [0, 1].map((t) => `<table><caption class="t${t}">${GC.TEAM_NAMES[t]} · ${esc(this.game.score[t])}</caption>
         <tr><th>Player</th><th>Skill</th><th>K</th><th>D</th><th>Plants</th><th>Defuses</th></tr>${rows(t)}</table>`).join('');
     }
 
     /** replay: the running killcam, if any, which takes the place of the death panel and your inventory. */
     update(dt, viewer, camera, showScores, replay) {
       const game = this.game;
-      this.set('score0', String(game.score[0]));
-      this.set('score1', String(game.score[1]));
+      this.set('score0', esc(game.score[0]));
+      this.set('score1', esc(game.score[1]));
       this.set('timer', (game.overtime ? 'OT ' : '') + clock(game.time));
-      this.set('limit', `first to ${game.opts.scoreLimit}`);
+      this.set('limit', `first to ${esc(game.opts.scoreLimit)}`);
       this.set('objective', this.objective(viewer));
 
       for (const list of [this.feed, this.messages]) {
         for (let i = list.length - 1; i >= 0; i--) if ((list[i].t -= dt) <= 0) list.splice(i, 1);
       }
       this.set('feed', this.feed.map((f) => `<div>${f.html}</div>`).join(''));
-      this.set('messages', this.messages.map((m) => `<div class="${m.team === null ? '' : 't' + m.team}">${m.text}</div>`).join(''));
+      this.set('messages', this.messages.map((m) => `<div class="${m.team === null ? '' : 't' + esc(m.team)}">${esc(m.text)}</div>`).join(''));
 
       this.set('hpnum', String(Math.ceil(viewer.hp)));
       this.el('hpfill').style.width = `${Math.max(0, viewer.hp)}%`;
@@ -281,7 +281,7 @@
       this.root.classList.toggle('replaying', !!replay);
       if (replay) {
         const k = replay.killer;
-        this.set('kctab', `<span class="swatch"></span><div><small>Killcam</small><big><b class="t${k.team}">${k.name}</b> · ${CAUSE(replay.cause)}</big></div>`);
+        this.set('kctab', `<span class="swatch"></span><div><small>Killcam</small><big><b class="t${k.team}">${esc(k.name)}</b> · ${CAUSE(replay.cause)}</big></div>`);
         this.set('kcskip', `<kbd>${this.pad ? 'A' : 'Space'}</kbd> skip`);
         this.set('kctime', `respawn in <b>${Math.ceil(viewer.respawnT)}</b>`);
       }

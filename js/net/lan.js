@@ -13,7 +13,42 @@
   const PEER_TIMEOUT_MS = 6000;
   const ZERO = { forward: 0, strafe: 0, jump: false, sprint: false, crouch: false, attack: false, dig: false, place: false, interact: false };
 
-  const cleanName = (s, fallback) => String(s || '').replace(/[<>&"]/g, '').trim().slice(0, 16) || fallback;
+  // Nothing from another machine is trusted: these keep only values of the expected type.
+  const str = (v) => (typeof v === 'string' ? v : '');
+  const num = (v) => (Number.isFinite(v) ? v : 0);
+  const obj = (v) => (v && typeof v === 'object' ? v : {});
+  const list = (v, max) => (Array.isArray(v) ? v.slice(0, max).map(obj) : []);
+  const oneOf = (v, options, fallback) => (options.includes(v) ? v : fallback);
+  const cleanName = (s, fallback, max = 16) => str(s).replace(/[<>&"]/g, '').trim().slice(0, max) || fallback;
+  // Room for the number localNames adds to a full-length name.
+  const playerName = (s) => cleanName(s, 'Player', 20);
+
+  const modeId = (v) => oneOf(v, Object.keys(GC.MODES || {}), 'classic');
+  const difficulty = (v) => oneOf(v, [...Object.keys(GC.DIFFICULTY), 'mixed'], 'medium');
+  const teamSize = (v) => GC.clamp(Math.round(num(v)), 1, MAX_DEVICES * MAX_LOCAL);
+
+  /** A host's lobby state, as state() builds it. */
+  function cleanLobby(state) {
+    const l = obj(state), s = obj(l.settings);
+    return {
+      host: cleanName(l.host, 'Host'), playing: !!l.playing,
+      settings: { mode: modeId(s.mode), limit: num(s.limit), perTeam: teamSize(s.perTeam), bots: !!s.bots, ally: difficulty(s.ally), enemy: difficulty(s.enemy) },
+      devices: list(l.devices, MAX_DEVICES).map((d) => ({
+        id: str(d.id), name: cleanName(d.name, 'Player'),
+        players: list(d.players, MAX_LOCAL).map((p) => ({ name: playerName(p.name), team: p.team ? 1 : 0 })),
+      })),
+    };
+  }
+
+  /** A host's match options, as matchOptions() builds them. */
+  function cleanMatch(opts) {
+    const o = obj(opts);
+    return {
+      seed: num(o.seed), mode: modeId(o.mode), scoreLimit: num(o.scoreLimit), allyDiff: difficulty(o.allyDiff), enemyDiff: difficulty(o.enemyDiff),
+      bots: !!o.bots, perTeam: teamSize(o.perTeam),
+      humans: list(o.humans, MAX_DEVICES * MAX_LOCAL).map((h) => ({ name: playerName(h.name), team: h.team ? 1 : 0, device: str(h.device), seat: num(h.seat) })),
+    };
+  }
   /** Local players' names: the first is yours, the rest numbered after it. */
   const localNames = (name, n) => Array.from({ length: Math.max(1, Math.min(MAX_LOCAL, n)) }, (_, i) => (i ? `${name} ${i + 1}` : name));
   const packInput = (inp) => [inp.forward, inp.strafe,
@@ -80,6 +115,7 @@
     }
 
     rendezvous(msg, from) {
+      if (!msg || typeof from !== 'string') return;
       if (msg.t === 'hello') this.announce();
       else if (msg.t === 'offer') this.offer(msg, from);
     }
@@ -90,6 +126,8 @@
       if (this.devices.length >= MAX_DEVICES) return reject(`That game is full (${MAX_DEVICES} machines)`);
       const id = 'd' + from;
       if (this.peers.has(id)) this.peers.get(id).peer.close();
+      // Links still connecting count too, or offers alone could open any number of them.
+      if (this.peers.size >= MAX_DEVICES - 1) return reject(`That game is full (${MAX_DEVICES} machines)`);
       const entry = { lastHeard: Date.now(), rvId: from };
       entry.peer = new GC.Peer({
         initiator: false,
@@ -119,30 +157,32 @@
     }
 
     message(id, m) {
+      if (!m) return;
       if (m.t === 'ready') {
         if (this.waiting) this.waiting.delete(id);
       } else if (m.t === 'join') {
         if (this.devices.some((d) => d.id === id)) return;
         const d = { id, name: cleanName(m.name, 'Player'), players: [] };
         this.devices.push(d);
-        this.seat(d, localNames(d.name, m.count || 1));
+        this.seat(d, localNames(d.name, num(m.count) || 1));
         this.changed();
       } else if (m.t === 'players') {
         const d = this.devices.find((x) => x.id === id);
-        if (d && !this.playing) { this.seat(d, localNames(d.name, m.count || 1)); this.changed(); }
+        if (d && !this.playing) { this.seat(d, localNames(d.name, num(m.count) || 1)); this.changed(); }
       } else if (m.t === 'team') {
         const d = this.devices.find((x) => x.id === id);
-        if (d && !this.playing && d.players[m.seat]) { d.players[m.seat].team = m.team ? 1 : 0; this.changed(); }
+        if (d && !this.playing && Number.isInteger(m.seat) && d.players[m.seat]) { d.players[m.seat].team = m.team ? 1 : 0; this.changed(); }
       } else if (m.t === 'in' && this.game) {
         // Held input and aim for each of that device's players.
-        for (const r of m.p || []) {
+        for (const r of Array.isArray(m.p) ? m.p.slice(0, MAX_LOCAL) : []) {
+          if (!Array.isArray(r)) continue;
           const a = this.actorFor(id, r[0]);
-          if (a) this.commands.set(a.id, { input: unpackInput(r[1], r[2], r[3]), yaw: +r[4] || 0, pitch: +r[5] || 0, actions: [] });
+          if (a) this.commands.set(a.id, { input: unpackInput(num(r[1]), num(r[2]), num(r[3])), yaw: num(r[4]), pitch: num(r[5]), actions: [] });
         }
       } else if (m.t === 'act' && this.game) {
         const a = this.actorFor(id, m.id);
-        if (!a) return;
-        const hint = this.game.act(a, String(m.a));
+        if (!a || typeof m.a !== 'string') return;
+        const hint = this.game.act(a, m.a);
         if (hint) this.peers.get(id).peer.send({ t: 'hint', id: a.id, text: hint });
       }
     }
@@ -311,13 +351,15 @@
     status(text, error = false) { this.onStatus && this.onStatus(text, error); }
 
     rendezvous(msg, from) {
+      if (!msg || typeof from !== 'string') return;
       if (msg.t === 'host') {
-        this.hosts.set(from, { info: { ...msg, id: from }, seen: Date.now() });
+        const info = { id: from, name: cleanName(msg.name, 'Host'), mode: modeId(msg.mode), players: num(msg.players), devices: num(msg.devices), playing: !!msg.playing };
+        this.hosts.set(from, { info, seen: Date.now() });
         this.listHosts();
       } else if (msg.t === 'answer' && this.peer && from === this.hostId) {
         this.peer.signal(msg.desc).catch(() => this.peer && this.peer.close());
       } else if (msg.t === 'reject' && from === this.hostId) {
-        this.leave(msg.why);
+        this.leave(str(msg.why).slice(0, 200));
       }
     }
 
@@ -367,12 +409,13 @@
     }
 
     message(m) {
+      if (!m) return;
       switch (m.t) {
-        case 'lobby': this.device = m.you; this.onLobby && this.onLobby(m.state, m.you); break;
-        case 'start': this.device = m.you; this.onStart && this.onStart(m.opts, m.you); break;
+        case 'lobby': this.device = str(m.you); this.onLobby && this.onLobby(cleanLobby(m.state), this.device); break;
+        case 'start': this.device = str(m.you); this.onStart && this.onStart(cleanMatch(m.opts), this.device); break;
         case 's': if (this.decoder) this.latest = m.s; break;
         case 'b': if (this.decoder) this.batches.push(m.b); break;
-        case 'hint': this.onHint && this.onHint(m.id, m.text); break;
+        case 'hint': this.onHint && this.onHint(num(m.id), str(m.text).slice(0, 200)); break;
         case 'end': this.game = null; this.decoder = null; this.onEnd && this.onEnd(); break;
         case 'bye': this.byeReason = 'The host closed the game'; break;
       }

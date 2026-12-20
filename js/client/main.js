@@ -489,7 +489,7 @@
     state = 'over';
     const teams = new Set(locals.map((l) => l.actor.team));
     const title = winner === null ? 'Draw' : teams.size > 1 ? `${GC.TEAM_NAMES[winner]} wins` : teams.has(winner) ? 'Victory!' : 'Defeat';
-    $('result').innerHTML = `<h2>${title}</h2><p>Blue ${game.score[0]} – ${game.score[1]} Red</p><div class="board">${locals[0].hud.scoreboard()}</div>`;
+    $('result').innerHTML = `<h2>${GC.esc(title)}</h2><p>Blue ${GC.esc(game.score[0])} – ${GC.esc(game.score[1])} Red</p><div class="board">${locals[0].hud.scoreboard()}</div>`;
     showMenu('over');
     document.exitPointerLock();
     if (GC.loop.over) GC.loop.over(winner);

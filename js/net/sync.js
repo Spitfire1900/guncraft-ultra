@@ -13,6 +13,24 @@
   const r2 = (v) => Math.round(v * 100) / 100;
   const r3 = (v) => Math.round(v * 1000) / 1000;
 
+  // What arrives from a host is not trusted: take only values of the expected type.
+  const num = (v) => (Number.isFinite(v) ? v : 0);
+  const str = (v) => (typeof v === 'string' ? v.slice(0, 200) : '');
+  const side = (v) => (v === 0 || v === 1 ? v : null);
+  const isWeapon = (w) => typeof w === 'string' && Object.hasOwn(GC.WEAPONS, w);
+
+  /** A death's dropped inventory: parts and block stacks. */
+  function cleanDrop(d) {
+    const dropped = [];
+    for (const it of Array.isArray(d && d.dropped) ? d.dropped : []) {
+      if (!it) continue;
+      if (isWeapon(it.weapon)) {
+        if (Number.isInteger(it.index) && GC.WEAPONS[it.weapon].parts[it.index]) dropped.push({ weapon: it.weapon, index: it.index });
+      } else if (GC.MATERIALS.includes(it.material)) dropped.push({ material: it.material, count: num(it.count) });
+    }
+    return { dropped, destroyed: num(d && d.destroyed) };
+  }
+
   function partsMask(a) {
     let mask = 0, bit = 0;
     for (const w of WO()) for (let i = 0; i < GC.WEAPONS[w].parts.length; i++, bit++) if (a.parts.has(w + ':' + i)) mask += 2 ** bit;
@@ -121,9 +139,9 @@
       if (s.k <= this.last) return false; // late or duplicate: a newer one has already been shown
       this.last = s.k;
       const g = this.game, W = WO();
-      [g.time, g.elapsed] = s.t;
+      g.time = num(s.t[0]); g.elapsed = num(s.t[1]);
       g.overtime = !!s.t[2];
-      g.score[0] = s.t[3]; g.score[1] = s.t[4];
+      g.score[0] = num(s.t[3]); g.score[1] = num(s.t[4]);
       for (const r of s.a) {
         const a = this.byId.get(r[0]);
         if (!a) continue;
@@ -131,7 +149,7 @@
         a.vel.x = r[4]; a.vel.y = r[5]; a.vel.z = r[6];
         // You aim your own players locally; the host only echoes it back late. A respawn resets aim (see batch).
         if (!this.own(a)) { a.yaw = r[7]; a.pitch = r[8]; }
-        a.hp = r[9];
+        a.hp = num(r[9]);
         const f = r[10];
         if (!(s.k < this.lifeTick.get(a))) a.alive = !!(f & 1);
         a.crouching = !!(f & 2); a.onGround = !!(f & 4);
@@ -143,18 +161,18 @@
           a.input.forward = r[16]; a.input.strafe = r[17];
         }
         a.weapon = W[r[11]] || 'pickaxe';
-        a.respawnT = r[12];
+        a.respawnT = num(r[12]);
         a.stepped = r[13];
         a.channel = r[14] ? { type: CHANNEL[r[14]], progress: r[15] } : null;
       }
       if (s.s) for (const [id, v] of Object.entries(s.s)) {
         const a = this.byId.get(+id);
         if (!a) continue;
-        [a.kills, a.deaths, a.plants, a.defuses] = v;
+        [a.kills, a.deaths, a.plants, a.defuses] = [0, 1, 2, 3].map((i) => num(v[i]));
         setParts(a, v[4]);
         a.ammo = {};
-        W.forEach((w, i) => { if (GC.WEAPONS[w].ammo !== undefined) a.ammo[w] = v[5][i]; });
-        a.blocks.dirt = v[6]; a.blocks.stone = v[7]; a.blocks.planks = v[8];
+        W.forEach((w, i) => { if (GC.WEAPONS[w].ammo !== undefined) a.ammo[w] = num(v[5][i]); });
+        a.blocks.dirt = num(v[6]); a.blocks.stone = num(v[7]); a.blocks.planks = num(v[8]);
         a.material = GC.MATERIALS[v[9]] || a.material;
       }
       g.projectiles = s.j.map((r) => ({ id: r[0], type: W[r[1]], owner: this.byId.get(r[2]) || null,
@@ -164,7 +182,7 @@
       c.pos = { x: s.c[1], y: s.c[2], z: s.c[3] };
       c.carrier = this.byId.get(s.c[4]) || null;
       c.team = s.c[5] < 0 ? null : s.c[5];
-      c.fuse = s.c[6]; c.timer = s.c[7];
+      c.fuse = num(s.c[6]); c.timer = num(s.c[7]);
       if (s.p) {
         // Keep pickup objects stable by id: the renderer and HUD key off them.
         const next = new Map();
@@ -192,8 +210,17 @@
       for (let i = 0; i < b.b.length; i += 4) g.world.set(b.b[i], b.b[i + 1], b.b[i + 2], b.b[i + 3]);
       for (const raw of b.e) {
         const e = {};
-        for (const [k, v] of Object.entries(raw)) e[k] = v && typeof v === 'object' && '@a' in v ? this.byId.get(v['@a']) || null : v;
-        if (e.type === 'death' && e.victim) {
+        for (const [k, v] of Object.entries(raw)) e[k] = v && typeof v === 'object' && '@a' in v ? this.actor(v['@a']) : v;
+        // Actors are only ever ids on the wire: never take a stand-in object for one.
+        for (const k of ['actor', 'victim', 'attacker']) if (k in e && !(e[k] instanceof GC.Actor)) e[k] = null;
+        if (e.actor === null || e.victim === null) continue;
+        if ((e.type === 'assemble' && !isWeapon(e.weapon)) || (e.type === 'pickup' && !(e.item && (e.item.type !== 'part' || isWeapon(e.item.weapon))))) continue;
+        if ('cause' in e) e.cause = str(e.cause);
+        if ('text' in e) e.text = str(e.text);
+        if ('team' in e) e.team = side(e.team);
+        if ('winner' in e) e.winner = side(e.winner);
+        if (e.type === 'death') {
+          e.lastDrop = cleanDrop(e.lastDrop);
           e.victim.lastDrop = e.lastDrop;
           e.victim.alive = false;
           this.lifeTick.set(e.victim, b.k);

@@ -581,8 +581,8 @@
       if (!a.alive || this.over) return null;
       const [what, id] = action.split(':');
       if (what === 'weapon') {
+        if (!Object.hasOwn(WEAPONS, id)) return null;
         const w = WEAPONS[id];
-        if (!w) return null;
         if (!a.has(id)) return `${w.name} needs ${w.parts.length} parts (${a.partCount(id)} found)`;
         a.weapon = id;
       } else if (what === 'weaponNext' || what === 'weaponPrev') {

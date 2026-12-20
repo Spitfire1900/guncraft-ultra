@@ -4,7 +4,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const STORE = 'guncraft-ultra-lan';
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const { esc } = GC;
   const DIFFS = ['easy', 'medium', 'hard', 'expert', 'mixed'];
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -196,7 +196,7 @@
         </div>
         <div class="buttons"><button id="lan-host">Host a LAN game</button><button id="lan-find">Find LAN games</button></div>${st}`;
     } else if (view === 'browse') {
-      const list = hosts.length ? hosts.map((h) => `<li><span><b>${esc(h.name)}</b>'s game · ${esc((GC.MODES && GC.MODES[h.mode] || { name: h.mode }).name)} · ${h.players} player${h.players === 1 ? '' : 's'} on ${h.devices} machine${h.devices === 1 ? '' : 's'}</span>${
+      const list = hosts.length ? hosts.map((h) => `<li><span><b>${esc(h.name)}</b>'s game · ${esc((GC.MODES && GC.MODES[h.mode] || { name: h.mode }).name)} · ${esc(h.players)} player${h.players === 1 ? '' : 's'} on ${esc(h.devices)} machine${h.devices === 1 ? '' : 's'}</span>${
         h.playing ? '<small>match in progress</small>' : `<button class="mini" data-join="${esc(h.id)}">Join</button>`}</li>`).join('')
         : '<li class="empty">No games yet. Ask someone on this network to host one.</li>';
       html = `<h3>LAN games</h3><ul class="hosts">${list}</ul>${st}<div class="buttons"><button id="lan-leave" class="quiet">Back</button></div>`;
@@ -205,7 +205,7 @@
       else {
         const isHost = session.isHost;
         const machines = lobby.devices.length;
-        html = `<h3>${isHost ? 'Your LAN game' : `${esc(lobby.host)}'s LAN game`} <small>${machines}/${GC.Lan.MAX_DEVICES} machines</small></h3>
+        html = `<h3>${isHost ? 'Your LAN game' : `${esc(lobby.host)}'s LAN game`} <small>${esc(machines)}/${GC.Lan.MAX_DEVICES} machines</small></h3>
           ${settingsHtml(lobby.settings, isHost)}${teamsHtml(lobby)}${st}
           <div class="buttons">${isHost ? '<button id="lan-start">Start LAN match</button><button id="lan-shuffle" class="quiet">Shuffle teams</button>' : '<p class="lan-help">Waiting for the host to start…</p>'}
           <button id="lan-leave" class="quiet">${isHost ? 'Close game' : 'Leave'}</button></div>`;
