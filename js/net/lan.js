@@ -358,7 +358,7 @@
         this.listHosts();
       } else if (msg.t === 'answer' && this.peer && from === this.hostId) {
         this.peer.signal(msg.desc).catch(() => this.peer && this.peer.close());
-      } else if (msg.t === 'reject' && from === this.hostId) {
+      } else if (msg.t === 'reject' && from === this.hostId && this.peer && !this.peer.isOpen) {
         this.leave(str(msg.why).slice(0, 200));
       }
     }
