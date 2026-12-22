@@ -540,7 +540,7 @@
     }
 
     explode(at, splash, blast, dmg, owner, cause) {
-      this.emit('explosion', { pos: at, radius: splash });
+      this.emit('explosion', { pos: at, radius: splash, by: owner ? owner.id : 0 });
       this.addSmoke({ x: at.x, y: at.y + 1, z: at.z }, GC.SMOKE.explosion[0], GC.SMOKE.explosion[1]);
       for (const a of this.actors) {
         if (!a.alive) continue;

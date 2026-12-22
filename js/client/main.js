@@ -328,6 +328,9 @@
   const from = (actor, mine, own = 1, pos = actor.pos) =>
     (mine.includes(actor) ? { by: actor.id, gain: own } : { by: actor.id, pos });
 
+  /** A weapon sounds different to everyone but the player using it. */
+  const heard = (name, own) => (!own && GC.SOUNDS['them:' + name] ? 'them:' + name : name);
+
   function handleFootsteps() {
     const mine = locals.map((l) => l.actor);
     footsteps.update(game, STEP, (f) => {
@@ -342,6 +345,14 @@
   function handleEvents() {
     const mine = locals.map((l) => l.actor);
     const local = (a) => locals[mine.indexOf(a)]; // undefined for everyone else
+    const isMine = (id) => mine.some((a) => a.id === id);
+    // A rocket's victims follow its blast in the list.
+    const hitSomeone = (blast) => {
+      for (let i = game.events.indexOf(blast) + 1; i < game.events.length && game.events[i].type !== 'explosion'; i++) {
+        if (game.events[i].type === 'hurt' && game.events[i].cause === 'rocket') return true;
+      }
+      return false;
+    };
     // Ears are at each player's head, even while the death camera hovers above.
     audio.setListeners(mine.map((a) => ({ pos: a.eye(), yaw: a.yaw })));
     for (const e of game.events) {
@@ -351,7 +362,7 @@
           const material = GC.soundMaterial(game.world.get(e.x, e.y, e.z));
           // A pickaxe rings off stone and wood but only thuds into earth.
           const tool = e.actor.weapon === 'pickaxe' && !GC.hardMaterial(material) ? 'pickaxe:soft' : e.actor.weapon;
-          audio.play('dig:' + tool, from(e.actor, mine, 1, at));
+          audio.play(heard('dig:' + tool, mine.includes(e.actor)), from(e.actor, mine, 1, at));
           audio.play('block:' + material, from(e.actor, mine, 1, at));
           break;
         }
@@ -372,7 +383,9 @@
           if (own >= 0) renderer.views[own].swing = 1;
           if (e.type === 'shoot') renderer.muzzle(e.actor, e.weapon, own);
           if (e.type === 'swing' && e.weapon === 'hammer') renderer.hammerWave(e.actor, e);
-          audio.play('use:' + e.weapon, from(e.actor, mine, 1, e.actor.eye()));
+          // A swing at thin air right by you is heard as the miss it was.
+          if (own < 0 && e.type === 'swing' && !e.victim && audio.swipe(e.actor, e.weapon, mine) && e.weapon !== 'drill') break;
+          audio.play(heard('use:' + e.weapon, own >= 0), from(e.actor, mine, 1, e.actor.eye()));
           break;
         }
         case 'empty':
@@ -386,7 +399,8 @@
           // Alone at the screen you don't need to see your own blood.
           if (!victim || locals.length > 1) renderer.burst(e.victim.center(), 0xc81e1e, 6, 2, 0.1);
           // What hit them. You hear your own hits at full volume however far away they are.
-          audio.play('hit:' + e.cause, { by: e.victim.id, pos: victim || attacker ? undefined : e.victim.center() });
+          // Someone else's rocket is all in the blast, below.
+          if (attacker || e.cause !== 'rocket') audio.play(heard('hit:' + e.cause, attacker), { by: e.victim.id, pos: victim || attacker ? undefined : e.victim.center() });
           if (victim) {
             victim.hud.hurtT = 0.35;
             audio.play('hurt', { by: e.victim.id });
@@ -420,16 +434,16 @@
         case 'smash':
           renderer.smashFlash(e.pos, GC.WEAPONS.hammer.smash, e.cells);
           renderer.burst(e.pos, 0xbbaa99, 14, 3.5, 0.16);
-          audio.play('smash', mine.some((a) => a.id === e.by) ? { by: e.by } : { by: e.by, pos: e.pos });
+          audio.play(heard('smash', isMine(e.by)), isMine(e.by) ? { by: e.by } : { by: e.by, pos: e.pos });
           break;
         case 'impact':
           renderer.impact(e.pos, e.weapon);
-          audio.play('wall:' + e.weapon, { by: e.by, pos: e.pos });
+          audio.play(heard('wall:' + e.weapon, isMine(e.by)), { by: e.by, pos: e.pos });
           break;
         case 'trail': renderer.trail(e.from, e.to, e.id); break;
         case 'explosion':
           renderer.explosion(e.pos, e.radius);
-          audio.play('explosion', { by: `${e.pos.x},${e.pos.z}`, pos: e.pos });
+          audio.play(!e.by || isMine(e.by) ? 'explosion' : hitSomeone(e) ? 'them:explosion:hit' : 'them:explosion:block', { by: `${e.pos.x},${e.pos.z}`, pos: e.pos });
           for (const l of locals) if (l.controls && l.actor.alive && GC.dist3(l.actor.pos, e.pos) < e.radius * 2) l.controls.rumble(1, 250);
           break;
         case 'message': for (const l of locals) l.hud.message(e.text, e.team); break;

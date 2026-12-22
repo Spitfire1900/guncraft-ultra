@@ -124,6 +124,7 @@ middle click) to raise a wall, and in economy modes **R** to trade 12 bricks for
 - `js/net/` — LAN play: `rendezvous.js` (finding each other), `peer.js` (WebRTC), `sync.js` (mirroring a match), `lan.js` (host and joining sessions), `ui.js` (the lobby).
 - `node test/net.js`, `node test/lan.js` — match mirroring, and LAN sessions over a simulated network.
 - `node test/rendezvous.js` — nobody in a room can send matchmaking messages as anyone else.
+- `node test/nearmiss.js` — when a shot or swing going past someone is heard.
 - `node test/xss.js` — hostile network input: markup from other machines and malformed messages.
 
 [Three.js](https://threejs.org) r160 is vendored in `vendor/` (MIT).

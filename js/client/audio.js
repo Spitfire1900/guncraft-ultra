@@ -701,25 +701,6 @@
         s.tone({ dur: 0.18, amp: 0.15, wave: 'square', f: 2400, f1: 300, env: E.hit(0.001, 0.04) });
       },
 
-      // ---- something passing close to your head
-      'flyby:rifle'(s) { // the snap of a supersonic round and a fast zip
-        s.crack({ amp: 1.2, len: 0.00035 });
-        s.noise({ dur: 0.012, amp: 0.6, type: 'hp', f: 4000, env: E.hit(0.0001, 0.0015) });
-        s.noise({ dur: 0.08, amp: 0.4, type: 'bp', f: 4200, f1: 1600, q: 2.5, env: E.swell(0.005, 0.015) });
-      },
-      'flyby:rail'(s) { // a crackling, buzzing tear through the air
-        s.crack({ amp: 1.1, len: 0.0004 });
-        crackle(s, 0, 0.12, 40, 0.5, 6000);
-        s.tone({ dur: 0.2, amp: 0.3, wave: 'saw', f: 220, f1: 120, env: E.swell(0.01, 0.04), jitter: 0.1 });
-        s.noise({ dur: 0.2, amp: 0.5, type: 'bp', f: 3000, f1: 1100, q: 1.5, env: E.swell(0.015, 0.04) });
-      },
-      'flyby:bow'(s) { // the fletching's flutter: a "fwip" past your ear
-        s.noise({ dur: 0.18, amp: 1, type: 'bp', f: 1900, f1: 700, q: 1.6, env: E.bell(0.06, 0.03, 0.05), mod: (t) => 0.7 + 0.3 * Math.sin(TAU * 85 * t) });
-      },
-      'flyby:blunderbuss'(s) { // pellets whizzing by
-        s.scatter(3, 0, 0.04, 1, (t) => s.noise({ at: t, dur: 0.07, amp: rnd(0.5, 1), type: 'bp', f: rnd(3000, 3800), f1: rnd(1600, 2000), q: 6, env: E.bell(0.025, 0.012, 0.025) }));
-      },
-
       // ---- the tool's own noise while digging
       'dig:pickaxe'(s) { // the iron point rings off something hard
         s.modes({ amp: 0.7, list: [[rnd(1700, 1800), 0.06, 1], [rnd(2720, 2860), 0.045, 0.7], [rnd(4100, 4300), 0.03, 0.45], [rnd(5900, 6200), 0.02, 0.25]] });
@@ -837,10 +818,6 @@
     def('wall:rifle', 32, -14, 0.2, 0.35, WEAPON['wall:rifle']);
     def('wall:blunderbuss', 28, -16, 0.15, 0.2, WEAPON['wall:blunderbuss']);
     def('wall:rail', 42, -13, 0.25, 0.35, WEAPON['wall:rail']);
-    def('flyby:rifle', 8, -12, 0.1, 0.12, WEAPON['flyby:rifle']);
-    def('flyby:rail', 8, -12, 0.1, 0.25, WEAPON['flyby:rail']);
-    def('flyby:bow', 6, -18, 0, 0.2, WEAPON['flyby:bow']);
-    def('flyby:blunderbuss', 6, -18, 0, 0.12, WEAPON['flyby:blunderbuss']);
     def('dig:pickaxe', 30, -17, 0.12, 0.3, WEAPON['dig:pickaxe']);
     def('dig:pickaxe:soft', 26, -19, 0.08, 0.2, WEAPON['dig:pickaxe:soft']);
     def('dig:sword', 24, -17, 0.1, 0.3, WEAPON['dig:sword']);
@@ -928,13 +905,16 @@
   const TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const white = () => (Math.random() * 2 - 1) * 1.7320508;
-  const lib = synth();
+  const lib = GC.bystanderSounds(synth());
   const { SOUNDS, LOOPS } = lib;
 
   // Held voices: started by a sound and kept alive while it keeps being asked for.
   const SUSTAIN = {
     drill: { range: 48, send: 0.06, layers: ['drill:motor', 'drill:grind'], start: 'drill:start', spinUp: 0.55, attack: 0.008, release: 0.022, spinDown: 0.6, rise: 0.03 },
     rocket: { range: 95, send: 0.3, layers: ['rocket:flight'], spinUp: 1, attack: 0.03, release: 0.03, spinDown: 1, rise: 0.05 },
+    // The same two in someone else's hands.
+    theirDrill: { range: 48, send: 0.06, layers: ['them:motor', 'them:grind'], spinUp: 0.55, attack: 0.008, release: 0.022, spinDown: 0.6, rise: 0.03 },
+    theirRocket: { range: 95, send: 0.3, layers: ['them:flight'], spinUp: 1, attack: 0.03, release: 0.03, spinDown: 1, rise: 0.05 },
   };
 
   const MATERIAL = { // block id -> sound family
@@ -990,6 +970,18 @@
   // Weighted count of blocks between a sound and you -> how much of it gets through.
   const OCCLUDE = { gain: [1, 0.5, 0.32, 0.22], cutoff: [1, 0.16, 0.08, 0.05], wet: [1, 0.8, 0.65, 0.55] };
 
+  const BUS = 0.8;
+  // Near misses: how close counts (12 blocks unless given; a rocket's roar covers the rest), and the least
+  // time between two from one source, so a volley of pellets or a held drill is a single pass.
+  const NEAR = { rocket: 6 };
+  const MISS_GAP = { blunderbuss: 0.3, drill: 0.5 };
+  const missTier = (d) => (d < 2 ? 0 : d < 9 ? 1 : 2);
+  /** Level in dB at any miss distance, through the distances the sounds are rendered at. */
+  function missLevel(d) {
+    const [a, b, c] = lib.MISS, [p, q] = d < b.blocks ? [a, b] : [b, c];
+    return p.db + (q.db - p.db) * GC.clamp((d - p.blocks) / (q.blocks - p.blocks), 0, 1);
+  }
+
   class Audio {
     constructor() {
       this._muted = false;
@@ -999,7 +991,9 @@
       this.bank = new Map();     // name -> rendered AudioBuffers
       this.lastTake = new Map(); // name -> index of the take played last
       this.held = new Map();     // key -> held voice
-      this.flight = new WeakMap(); // projectile -> where it was last frame
+      this.flight = new Map();   // projectile id -> whether it has been heard going by
+      this.passing = new Set();  // near misses sounding now
+      this.dipped = -1;          // when the bus last dipped for one
       this.ear = { x: 0, y: 0, z: 0, yaw: 0 };
       this.world = null;
       this.room = 0;             // 0 open air .. 1 enclosed
@@ -1035,7 +1029,7 @@
       this.hearing.type = 'lowpass';
       this.hearing.frequency.value = 20000;
       this.hearing.Q.value = 0.5;
-      this.bus = g(0.8);
+      this.bus = g(BUS);
       this.reverbIn = g(1);
       this.openVerb = ctx.createConvolver();
       this.openVerb.normalize = false;
@@ -1099,14 +1093,14 @@
     warm() {
       const first = ['use:pickaxe', 'dig:pickaxe', 'dig:pickaxe:soft', 'hit:pickaxe', 'confirm', 'hurt', 'pickup'];
       for (const m in lib.SURFACE) first.push('step:' + m, 'run:' + m, 'land:' + m, 'block:' + m, 'break:' + m);
-      const names = [...new Set([...first, ...Object.keys(SOUNDS).filter((n) => SOUNDS[n].render), ...Object.keys(LOOPS)])];
+      const names = [...new Set([...first, ...Object.keys(SOUNDS).filter((n) => SOUNDS[n].render || SOUNDS[n].pass), ...Object.keys(LOOPS)])];
       const jobs = [...names];
       for (const n of names) for (let i = 1; i < (LOOPS[n] ? 1 : SOUNDS[n].takes); i++) jobs.push(n);
       try { this.workers(jobs); } catch { this.slowly(jobs); }
     }
 
     workers(jobs) {
-      const code = `'use strict';const lib=(${synth.toString()})();onmessage=(e)=>{const d=lib.renderTake(e.data.name,e.data.rate);postMessage({name:e.data.name,data:d},[d.buffer]);};`;
+      const code = `'use strict';const lib=(${GC.bystanderSounds.toString()})((${synth.toString()})());onmessage=(e)=>{const d=lib.renderTake(e.data.name,e.data.rate);postMessage({name:e.data.name,data:d},[d.buffer]);};`;
       const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       const n = GC.clamp((navigator.hardwareConcurrency || 2) - 1, 1, 3);
       let left = jobs.length, failed = false;
@@ -1303,7 +1297,7 @@
 
     /**
      * opts.pos: world position (omit for your own or interface sounds).
-     * opts.by: who is making it; repeats of one sound by one source within 40ms are merged.
+     * opts.by: who is making it; repeats of one sound by one source within 40ms (or the sound's own `gap`) are merged.
      * opts.gain: extra volume factor.
      */
     play(name, opts = {}) {
@@ -1319,7 +1313,7 @@
       const now = this.ctx.currentTime;
       const key = name + '|' + (opts.by === undefined ? '' : opts.by);
       const before = this.last.get(key);
-      if (before !== undefined && now - before < 0.04) return false;
+      if (before !== undefined && now - before < (sound.gap || 0.04)) return false;
       // With a crowd already sounding, skip faint ones first.
       this.live = this.live.filter((end) => end > now);
       if (sp && (this.live.length >= 48 || (this.live.length >= 28 && heard < 0.12))) return false;
@@ -1381,7 +1375,7 @@
 
     /** Let a held voice go early (the drill's block just broke): it stops within `after` seconds unless asked for again. */
     ease(kind, by, after = 0.05) {
-      const v = this.held.get(kind + '|' + by);
+      const v = this.held.get(kind + '|' + by) || this.held.get(`their${kind[0].toUpperCase()}${kind.slice(1)}|${by}`);
       if (v && this.ctx) v.until = Math.min(v.until, this.ctx.currentTime + after);
     }
 
@@ -1400,32 +1394,148 @@
       }
     }
 
-    /** Projectiles in the air: a rocket's roar follows it (with Doppler); close passes snap or whizz by. */
+    // ---------------------------------------------------------------- near misses
+
+    /**
+     * Follow projectiles in the air. A rocket's roar goes with it, and anyone else's shot about to go by
+     * is heard passing. The sound starts before the shot arrives, so its peak lands as the shot goes by.
+     * Projectiles are known by id: on a joining machine every snapshot brings new objects.
+     */
     track(game, mine) {
+      const now = this.ctx.currentTime, seen = new Set();
       for (const p of game.projectiles) {
-        const cur = { x: p.pos.x, y: p.pos.y, z: p.pos.z };
-        const e = this.nearestEar(cur);
-        const prev = this.flight.get(p);
+        seen.add(p.id);
+        const e = this.nearestEar(p.pos), own = !p.owner || mine.includes(p.owner);
+        let f = this.flight.get(p.id);
+        if (!f) this.flight.set(p.id, (f = { done: false, voice: null }));
+        if (!own && !f.done) this.approach(game, p, f, mine);
         if (p.type === 'rocket') {
-          const dx = e.x - cur.x, dy = e.y - cur.y, dz = e.z - cur.z, d = Math.hypot(dx, dy, dz) || 1;
+          const dx = e.x - p.pos.x, dy = e.y - p.pos.y, dz = e.z - p.pos.z, d = Math.hypot(dx, dy, dz) || 1;
           const toward = (p.vel.x * dx + p.vel.y * dy + p.vel.z * dz) / d;
-          this.hold('rocket|' + p.id, 'rocket', { pos: cur, rate: SPEED_OF_SOUND / (SPEED_OF_SOUND - GC.clamp(toward, -150, 150)), hold: 0.1 });
+          this.hold('rocket|' + p.id, own ? 'rocket' : 'theirRocket', {
+            pos: { ...p.pos }, hold: 0.1, rate: SPEED_OF_SOUND / (SPEED_OF_SOUND - GC.clamp(toward, -150, 150)),
+            gain: f.voice ? 0.2 : 1, // the pass itself takes over
+          });
         }
-        let passed = prev ? prev.passed : false;
-        if (prev && !passed && !mine.includes(p.owner) && SOUNDS['flyby:' + p.type]) {
-          const sx = cur.x - prev.x, sy = cur.y - prev.y, sz = cur.z - prev.z, len2 = sx * sx + sy * sy + sz * sz;
-          if (len2 > 1e-6) {
-            const u = GC.clamp(((e.x - prev.x) * sx + (e.y - prev.y) * sy + (e.z - prev.z) * sz) / len2, 0, 1);
-            const c = { x: prev.x + sx * u, y: prev.y + sy * u, z: prev.z + sz * u };
-            const d = Math.hypot(e.x - c.x, e.y - c.y, e.z - c.z), R = SOUNDS['flyby:' + p.type].range * 0.5;
-            if (u < 1 && d < R) {
-              passed = true;
-              this.play('flyby:' + p.type, { pos: c, by: p.owner.id, gain: 1 - (0.6 * d) / R });
-            }
-          }
-        }
-        this.flight.set(p, { x: cur.x, y: cur.y, z: cur.z, passed });
       }
+      for (const [id, f] of this.flight) {
+        if (seen.has(id)) continue;
+        if (f.voice && now < f.voice.peak - 0.01) this.cut(f.voice); // it hit something before it got here
+        this.flight.delete(id);
+      }
+    }
+
+    /** Is this shot about to go past someone here? If so, start the sound of it. */
+    approach(game, p, f, mine) {
+      if (!GC.WEAPONS[p.type]) return;
+      const v = p.vel, vv = v.x * v.x + v.y * v.y + v.z * v.z, g = GC.WEAPONS[p.type].gravity;
+      if (!(vv > 1)) return;
+      let best = null;
+      (this.ears || []).forEach((ear, i) => {
+        if (!mine[i] || !mine[i].alive) return;
+        const t = ((ear.x - p.pos.x) * v.x + (ear.y - p.pos.y) * v.y + (ear.z - p.pos.z) * v.z) / vv;
+        if (t <= 0 || t > p.life) return;
+        const c = { x: p.pos.x + v.x * t, y: p.pos.y + v.y * t - 0.5 * g * t * t, z: p.pos.z + v.z * t };
+        const d = Math.hypot(c.x - ear.x, c.y - ear.y, c.z - ear.z);
+        if (d < (NEAR[p.type] || 12) && (!best || d < best.d)) best = { t, c, d, ear: i, me: mine[i] };
+      });
+      if (!best) return;
+      const { t, c, d, ear, me } = best;
+      if (t > SOUNDS[`miss:${p.type}:${missTier(d)}`].at + 0.02) return; // not yet
+      f.done = true;
+      // Only a miss if nothing stops it first: not a wall, not someone else, not you.
+      const speed = Math.sqrt(vv), dir = { x: v.x / speed, y: v.y / speed, z: v.z / speed }, rail = p.type === 'rail';
+      if (!rail && game.world.raycast(p.pos.x, p.pos.y, p.pos.z, dir.x, dir.y, dir.z, speed * t)) return;
+      if (game.rayActors(p.pos, dir, speed * t + 1, p.owner, rail ? { has: (a) => a !== me } : undefined)) return;
+      f.voice = this.miss(p.type, { ear, at: c, dir, d, lead: t, by: p.owner.id });
+    }
+
+    /**
+     * A swing at the air in front of someone here. Returns true if it was close enough to be heard as a
+     * near miss, which then stands in for the sound of the swing.
+     */
+    swipe(actor, weapon, mine) {
+      if (!this.ctx || this._muted || !SOUNDS[`miss:${weapon}:0`]) return false;
+      const from = actor.eye(), look = GC.lookDir(actor.yaw, actor.pitch), reach = GC.WEAPONS[weapon].range;
+      for (let i = 0; i < mine.length; i++) {
+        const ear = (this.ears || [])[i];
+        if (!ear || !mine[i].alive) continue;
+        const x = ear.x - from.x, y = ear.y - from.y, z = ear.z - from.z, D = Math.hypot(x, y, z) || 1e-6;
+        const cos = (x * look.x + y * look.y + z * look.z) / D;
+        if (D > reach + 1.5 || cos < 0.64 || this.occlusion(from, ear) >= 1) continue;
+        const d = Math.max(0.5, Math.hypot(D * Math.sqrt(Math.max(0, 1 - cos * cos)), Math.max(0, D - reach)));
+        const flat = Math.hypot(x, z) || 1e-6; // it crosses in front of you, from one side to the other
+        this.miss(weapon, { ear: i, at: { x: ear.x - (x / D) * d, y: ear.y - (y / D) * d, z: ear.z - (z / D) * d }, dir: { x: -z / flat, y: 0, z: x / flat }, d, lead: 0.12, by: actor.id });
+        return true;
+      }
+      return false;
+    }
+
+    /**
+     * Play something going past an ear (an index into `ears`): closest at `at`, `d` blocks off, `lead` seconds from now, moving
+     * along `dir`. Returns the voice, or null if one like it from the same source is already going by.
+     */
+    miss(type, { ear: who, at, dir, d, lead, by }) {
+      const ear = this.ears[who], ctx = this.ctx, now = ctx.currentTime, tier = missTier(d), name = `miss:${type}:${tier}`, s = SOUNDS[name];
+      const key = `miss:${type}|${by}`, before = this.last.get(key);
+      if (before !== undefined && now - before < (MISS_GAP[type] || 0.04)) return null;
+      this.live = this.live.filter((end) => end > now);
+      if (this.live.length >= (tier ? 28 : 56)) return null;
+      this.last.set(key, now);
+
+      const occ = OCCLUDE.cutoff[Math.min(3, Math.floor(this.occlusion(at, ear)))];
+      const src = ctx.createBufferSource(), gain = ctx.createGain(), filt = ctx.createBiquadFilter(), pan = ctx.createPanner(), wet = ctx.createGain();
+      const level = Math.pow(10, (missLevel(d) - lib.MISS[tier].db) / 20) * Math.sqrt(occ);
+      const skip = Math.max(0, s.at - lead), start = now + Math.max(0, lead - s.at), end = start + s.dur - skip;
+      src.buffer = this.pickTake(name);
+      filt.type = 'lowpass';
+      filt.Q.value = 0.5;
+      filt.frequency.value = Math.min(20000 * occ, ctx.sampleRate / 2);
+      pan.panningModel = 'HRTF';
+      pan.rolloffFactor = 0;
+      wet.gain.value = [0.12, 0.3, 0.5][tier];
+      gain.gain.setValueAtTime(skip ? 0 : level, now);
+      if (skip) gain.gain.linearRampToValueAtTime(level, start + 0.008);
+      src.connect(filt).connect(gain).connect(pan).connect(this.hearing); // past the bus, which dips below
+      gain.connect(wet).connect(this.reverbIn);
+
+      const side = Math.max(d, 1e-3);
+      const v = { src, gain, pan, who, end, peak: start + s.at - skip, tau: s.tau, key, dir,
+        side: { x: (at.x - ear.x) / side, y: (at.y - ear.y) / side, z: (at.z - ear.z) / side } };
+      this.sweep(v, now, true);
+      src.start(start, skip);
+      src.onended = () => { this.passing.delete(v); src.disconnect(); gain.disconnect(); pan.disconnect(); wet.disconnect(); };
+      this.passing.add(v);
+      this.live.push(end);
+
+      if (!tier && now - this.dipped > 0.4) { // everything else dips for a moment, so the miss owns your attention
+        this.dipped = now;
+        const b = this.bus.gain;
+        b.cancelScheduledValues(now);
+        b.setValueAtTime(b.value, now);
+        b.setTargetAtTime(BUS * 0.4, Math.max(now, v.peak - 0.03), 0.01);
+        b.setTargetAtTime(BUS, v.peak + 0.13, 0.12);
+      }
+      return v;
+    }
+
+    /** Point a pass where it is now, relative to how its listener is facing. */
+    sweep(v, now, first) {
+      const u = Math.atan((now - v.peak) / v.tau), c = Math.cos(u), s = Math.sin(u);
+      const x = v.side.x * c + v.dir.x * s, y = v.side.y * c + v.dir.y * s, z = v.side.z * c + v.dir.z * s;
+      const { yaw } = this.ears[v.who] || this.ear, sin = Math.sin(yaw), cos = Math.cos(yaw), p = v.pan;
+      const to = [x * cos - z * sin, y, x * sin + z * cos]; // right, up, back
+      if (!p.positionX) { p.setPosition(...to); return; }
+      [p.positionX, p.positionY, p.positionZ].forEach((param, i) => (first ? param.setValueAtTime(to[i], now) : param.linearRampToValueAtTime(to[i], now + 0.016)));
+    }
+
+    /** The shot never got here: drop its sound. */
+    cut(v) {
+      const now = this.ctx.currentTime;
+      v.gain.gain.cancelScheduledValues(now);
+      v.gain.gain.setTargetAtTime(0, now, 0.006);
+      v.src.stop(now + 0.05);
+      this.last.delete(v.key);
     }
 
     /** Once a frame: listen to the space around you, keep held voices honest, follow projectiles. */
@@ -1437,6 +1547,7 @@
         if (now - this.probeT > 0.25) { this.probeT = now; this.probe(); }
         if (!this._muted) this.track(game, mine);
       }
+      for (const v of this.passing) this.sweep(v, now);
       this.release(now);
     }
   }
